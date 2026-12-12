@@ -9,6 +9,61 @@ https://github.com/parsanol/parsanol-rs[parsanol rust/ruby pair] structure.
 * `emf` — the record parser and typed record model
 * `emf-ffi` — C ABI surface for the emf gem's binding
 
+== Capability
+
+`emf::parse` detects the format of a byte slice and returns a
+https://doc.rust-lang.org/std/result/[`Result`] of a `Metafile`, which is
+either a `WmfDocument` or an `EmfDocument`. Both serialize back to the bytes
+they were parsed from through `to_bytes()` and `write_to(&mut impl Write)`.
+
+Formats, and how far each one is read:
+
+* **WMF** — the 22-byte placeable header (`0x9AC6CDD7`), with its XOR
+  checksum validated on request rather than enforced, and the 18-byte
+  `META_HEADER`. Records are walked as `[size:u32 words][function:u16]`.
+* **EMF** — `EMR_HEADER` in all three lengths (88, 100 and 108 fixed bytes),
+  with the device reference, the description string, the pixel format
+  descriptor and both header extensions. Records are walked as
+  `[type:u32][size:u32]`.
+* **EMF+** — the records inside `EMR_COMMENT_EMFPLUS` (`0x2B464D45`) are framed
+  as a sub-stream with a typed `EmfPlusHeader`, including the EMF+ Dual flag.
+
+Typed records, meaning records whose payload is decoded into named fields:
+
+* 83 EMF record types, from 35 payload shapes: the polyline and polygon family
+  in both 32-bit and 16-bit coordinates, `MOVETOEX`/`LINETO`, the rectangle,
+  ellipse, arc and pie records, the clipping and path-bracket records, the
+  object-creation records (`CREATEPEN`, `CREATEBRUSHINDIRECT`, `EXTCREATEPEN`,
+  the two DIB brushes, the palette records), the state and transform records,
+  `BITBLT` and `STRETCHBLT` (fixed fields only), `COMMENT`, and `EOF`.
+* 24 WMF record types: `POLYGON`, `POLYLINE`, `POLYPOLYGON`, `RECTANGLE`,
+  `ELLIPSE`, `ROUNDRECT`, `INTERSECTCLIPRECT`, `MOVETO`, `LINETO`,
+  `SETPIXEL`, `SETBKCOLOR`, the four mode records, `SELECTOBJECT`,
+  `DELETEOBJECT`, `CREATEPENINDIRECT`, `CREATEBRUSHINDIRECT`, the window and
+  viewport records, and `META_EOF`.
+* 16 EMF+ record types, decoded on demand from their frames: the header, `GetDC`
+  and `EndOfFile`, plus the drawing records whose points and rectangles are read
+  in all three coordinate forms (relative, compressed 16-bit and float).
+
+Every other record type, and any record whose payload does not match the layout
+its type calls for, is kept as a generic record with its type, size and payload
+bytes intact, so it still round-trips. Across the emf gem's whole corpus of 221
+valid files, 4.05% of 1 019 781 EMF records take that path: text output, escape,
+OpenGL, colour-space and mask-transfer records, none of which this crate
+decodes yet.
+
+Error behaviour: framing is strict, payloads are not. A truncated record, a size
+below the record header, an EMF or EMF+ size that is not a multiple of four, a
+malformed `EMR_HEADER` or a missing EOF record is a `ParseError` — one variant
+per cause, with the offset in it. Bytes after the EOF record are the one defect
+`parse` tolerates, because real metafiles are padded there; `parse_exact`
+rejects them. No input path panics: all reads are bounds-checked, array
+allocations are bounded by the bytes that are actually present, and size
+arithmetic is checked.
+
+Not implemented: text, escape, OpenGL and colour-space record payloads, bitmap
+and region-data decoding beyond the record fields, and any rendering.
+
 == Plan
 
 claricle/emf#15 tracks the port: parity with the Ruby parser across

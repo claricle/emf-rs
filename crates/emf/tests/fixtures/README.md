@@ -1,0 +1,81 @@
+# Test fixtures
+
+Binary fixtures for the `emf` crate's test-suite, in three groups.
+
+## `emf/valid/`, `wmf/valid/` — real files
+
+Copied verbatim from the `emf` Ruby gem, which keeps the corpus in
+`spec/fixtures/`. They are a representative subset chosen for size and record
+coverage, not the whole corpus.
+
+| File | Origin | Why it is here |
+| --- | --- | --- |
+| `emf/valid/test-023.emf` | `spec/fixtures/emf/test-023.emf` | Plain `EmfMetafileHeader`, no description. |
+| `emf/valid/test-027.emf` … `test-029.emf` | `spec/fixtures/emf/` | 88-byte header plus a description string. |
+| `emf/valid/test-030.emf` | `spec/fixtures/emf/` | `EmfMetafileHeaderExtension2` plus a description. |
+| `emf/valid/test-065.emf` | `spec/fixtures/emf/` | 108-byte header, palette records, clipping. |
+| `emf/valid/test-092.emf`, `test-124.emf` | `spec/fixtures/emf/` | Path bracket and transform records. |
+| `emf/valid/test-152.emf` … `test-154.emf` | `spec/fixtures/emf/` | `EMR_EXTCREATEPEN`, `EMR_POLYPOLYGON16`. |
+| `emf/valid/test-182.emf` | `spec/fixtures/emf/` | 11 240 bytes of padding after `EMR_EOF`. |
+| `emf/valid/test-184.emf` | `spec/fixtures/emf/` | Small EMF+ Dual metafile. |
+| `emf/valid/EA-test-file-014.emf` | `spec/fixtures/emf-ea/` | East-Asian text records, 687 records. |
+| `wmf/valid/placeable-line.wmf` | `spec/fixtures/wmf/` | Placeable header plus three records. |
+| `wmf/valid/standard-line.wmf` | `spec/fixtures/wmf/` | The same records without the placeable header. |
+
+Both WMF fixtures hold one record whose function code, `0x7FFE`, no WMF record
+type defines. They are the corpus's evidence that an unknown record is preserved
+verbatim rather than dropped.
+
+## `emf/corrupt/` — real files with a known defect
+
+Copied from `spec/fixtures/emf-corrupted/`. That directory's `README.md` names
+the defect in each file; the ones here are the five that are small enough to
+commit comfortably.
+
+| File | Defect | Reported as |
+| --- | --- | --- |
+| `bad_corrupted_2014-12-02-215338.emf` | `EMR_HEADER` claims 59 296 bytes | `UnexpectedEof` |
+| `bad_corrupted_2014-12-02-215400.emf` | Bad `offDescription` | `InvalidHeader` |
+| `bad_corrupted_2014-12-02-215425.emf` | `EMR_POLYLINE16` with a bad point count | Parses; the record stays generic |
+| `bad_corrupted_2014-12-02-215428.emf` | `EMR_HEADER` type overwritten | `BadSignature` |
+| `bad_corrupted_2014-12-14-080539.emf` | Bad `nDescription` | `InvalidHeader` |
+
+## `synth/` — generated files
+
+Written by [`gen/synthesize.py`](gen/synthesize.py), which uses only the Python
+standard library and no clock or randomness, so re-running it never produces a
+diff:
+
+```sh
+python3 crates/emf/tests/fixtures/gen/synthesize.py
+```
+
+`minimal.emf`, `emfplus-dual.emf`, `placeable-polygon.wmf`,
+`standard-polygon.wmf` and `placeable-bad-checksum.wmf` are valid input. Every
+other file is `minimal.emf` or `placeable-polygon.wmf` with exactly one
+deliberate defect, which gives the error-taxonomy tests a one-defect-per-file
+corpus:
+
+| File | Defect |
+| --- | --- |
+| `bad-signature.emf` | The `" EMF"` signature at 0x28 is wrong. |
+| `header-size-too-large.emf` | `EMR_HEADER` claims 59 296 bytes. |
+| `description-out-of-range.emf` | The description starts outside the header. |
+| `record-size-too-small.emf` | A record declares 4 bytes. |
+| `record-size-unaligned.emf` | A record declares 9 bytes. |
+| `record-size-past-eof.emf` | A record declares 1 MiB. |
+| `truncated-record.emf` | The file ends inside `EMR_EOF`. |
+| `truncated-record-header.emf` | The file ends inside a record header. |
+| `trailing-bytes.emf` | Four bytes after `EMR_EOF`; `parse` keeps them, `parse_exact` rejects them. |
+| `missing-eof.emf` | `EMR_EOF` removed. |
+| `wmf-placeable-truncated-header.wmf` | The placeable header stops at 18 bytes. |
+| `wmf-record-size-too-small.wmf` | A record declares two words. |
+| `wmf-record-size-understates-params.wmf` | A size that is legal framing but too small for the record's own parameters. |
+| `wmf-record-size-past-eof.wmf` | A record declares 0x1FFFE words. |
+| `wmf-truncated-record.wmf` | The file ends inside `META_EOF`. |
+| `wmf-missing-eof.wmf` | `META_EOF` removed. |
+| `wmf-trailing-bytes.wmf` | Six bytes after `META_EOF`. |
+| `wmf-bad-header-size.wmf` | `HeaderSize` is 8 instead of 9. |
+| `wmf-bad-version.wmf` | Version is 0x0500. |
+| `wmf-bad-metafile-type.wmf` | Type is 3. |
+| `wmf-standard-bad-header-size.wmf` | The same broken header without a placeable key, so nothing identifies the format. |
