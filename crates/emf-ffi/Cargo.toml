@@ -8,7 +8,10 @@ license.workspace = true
 repository.workspace = true
 
 [lib]
-crate-type = ["cdylib", "staticlib"]
+# `cdylib` and `staticlib` are the artifacts the emf gem ships; `rlib` exists so
+# the integration tests can link the same `extern "C"` functions a C caller
+# would, instead of a parallel copy of the ABI.
+crate-type = ["cdylib", "staticlib", "rlib"]
 
 [dependencies]
 emf = { path = "../emf" }
