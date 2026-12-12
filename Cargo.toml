@@ -4,6 +4,7 @@ members = [
     "crates/emf",
     "crates/emf-ffi",
 ]
+exclude = ["fuzz"]
 
 [workspace.package]
 version = "0.1.0"
