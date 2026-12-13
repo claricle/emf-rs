@@ -10,7 +10,7 @@ exclude = ["fuzz"]
 version = "0.1.0"
 edition = "2021"
 authors = ["Ribose Inc. <open.source@ribose.com>"]
-license = "BSD-2-Clause"
+license = "BSD-3-Clause"
 repository = "https://github.com/claricle/emf-rs"
 
 [workspace.dependencies]
