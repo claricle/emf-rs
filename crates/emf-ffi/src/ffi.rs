@@ -294,10 +294,11 @@ pub unsafe extern "C" fn emf_document_free(doc: *mut Document) {
 
 /// The error message of the last failed call on this thread.
 ///
-/// The pointer is valid until the next call into this library on the same
-/// thread, and is never null: it points at an empty string when no error is
-/// pending. Copy the bytes if they must outlive the next call.
+/// The pointer is never null: it points at an empty string when no error is
+/// pending, and that string is static. A stored message belongs to this thread
+/// until its next call into this library, so copy the bytes if they must
+/// outlive that call.
 #[no_mangle]
 pub extern "C" fn emf_last_error_message() -> *const c_char {
-    error::with_message(|message| message.as_ptr())
+    error::message_ptr()
 }
