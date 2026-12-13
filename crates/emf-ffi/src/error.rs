@@ -1,5 +1,5 @@
 use std::cell::RefCell;
-use std::ffi::CString;
+use std::ffi::{c_char, CString};
 
 thread_local! {
     /// The most recent error message on this thread.
@@ -8,6 +8,12 @@ thread_local! {
     /// NUL-terminated until the next call on the same thread.
     static LAST_ERROR: RefCell<Option<CString>> = const { RefCell::new(None) };
 }
+
+/// The terminated empty string handed to C while this thread has no error.
+///
+/// It is static: the ABI lets a caller read the message after a call that
+/// succeeded, so the pointer has to outlive the call that returned it.
+static EMPTY_MESSAGE: &[u8] = b"\0";
 
 /// The message every entry point clears before it does any work.
 pub(crate) fn clear() {
@@ -27,12 +33,15 @@ pub(crate) fn set_parse_error(error: &emf::ParseError) {
     set(error.to_string());
 }
 
-/// Borrows the stored message, or an empty one when this thread has no error.
-pub(crate) fn with_message<R>(f: impl FnOnce(&CString) -> R) -> R {
+/// The stored message for C, or the static empty one when this thread has no
+/// error.
+pub(crate) fn message_ptr() -> *const c_char {
     LAST_ERROR.with(|slot| {
-        let empty = CString::default();
         let stored = slot.borrow();
-        let message = stored.as_ref().unwrap_or(&empty);
-        f(message)
+        stored
+            .as_ref()
+            .map_or(EMPTY_MESSAGE.as_ptr() as *const c_char, |message| {
+                message.as_ptr()
+            })
     })
 }

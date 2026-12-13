@@ -5,7 +5,7 @@
 //! pointer the tests hand to the ABI is derived from a live `Document`, so the
 //! tests themselves hold no unsafe beyond those calls.
 
-use std::ffi::{c_char, CStr};
+use std::ffi::{c_char, CStr, CString};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -279,6 +279,26 @@ fn freeing_a_handle_then_using_it_is_not_attempted() {
     }
     let message: *const c_char = emf_last_error_message();
     assert!(!message.is_null(), "the error pointer is never null");
+}
+
+#[test]
+fn the_message_of_a_successful_call_is_an_empty_string_that_stays_valid() {
+    let bytes = read("synth/minimal.emf");
+    let doc = parse_ok(&bytes);
+    // SAFETY: `doc` is a live handle; it is freed below.
+    unsafe {
+        assert!(emf_record_count(doc) > 0);
+        // An allocation of the size a dropped message would leave free takes
+        // that block, so a message the library no longer kept would not read
+        // back empty.
+        let _occupied = CString::new("occupied").unwrap();
+        let message = CStr::from_ptr(emf_last_error_message());
+        assert!(
+            message.is_empty(),
+            "no error is pending, but the message read {message:?}"
+        );
+        emf_document_free(doc);
+    }
 }
 
 #[test]
