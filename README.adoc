@@ -43,24 +43,39 @@ Typed records, meaning records whose payload is decoded into named fields:
   offsets name, `POLYTEXTOUTA`/`W`, `SMALLTEXTOUT`, `SETTEXTJUSTIFICATION`), the
   escape records, the OpenGL, colour-space and image-colour-management records,
   `GRADIENTFILL`, `POLYDRAW` in both coordinate forms, `COMMENT`, and `EOF`.
-* 24 WMF record types: `POLYGON`, `POLYLINE`, `POLYPOLYGON`, `RECTANGLE`,
-  `ELLIPSE`, `ROUNDRECT`, `INTERSECTCLIPRECT`, `MOVETO`, `LINETO`,
-  `SETPIXEL`, `SETBKCOLOR`, the four mode records, `SELECTOBJECT`,
-  `DELETEOBJECT`, `CREATEPENINDIRECT`, `CREATEBRUSHINDIRECT`, the window and
-  viewport records, and `META_EOF`.
-* 16 EMF+ record types, decoded on demand from their frames: the header, `GetDC`
-  and `EndOfFile`, plus the drawing records whose points and rectangles are read
-  in all three coordinate forms (relative, compressed 16-bit and float).
+* 66 WMF record types, which is every function code MS-WMF and the Ruby backend
+  type apart from the three palette-entry records and `CREATEREGION`: the
+  point, extent, rectangle and radial records (`MOVETO`, `LINETO`, the window and
+  viewport records, `RECTANGLE`, `ELLIPSE`, `ROUNDRECT`, `ARC`, `PIE`, `CHORD`),
+  the polygon family in all three shapes, the clipping records, the state and
+  mode records, the object records (`SELECTOBJECT`, `DELETEOBJECT`,
+  `CREATEPENINDIRECT`, `CREATEFONTINDIRECT`, `CREATEBRUSHINDIRECT`, both pattern
+  brushes, the palette index records), the flood fills and `PATBLT`, the region
+  references, `TEXTOUT` and `EXTTEXTOUT` with their string and spacing, `ESCAPE`,
+  the whole block-transfer family (`BITBLT`, `STRETCHBLT`, both DIB variants,
+  `SETDIBTODEV`, `STRETCHDIB` — fixed fields only), and `META_EOF`.
+* 51 EMF+ record types, decoded on demand from their frames: the header, `GetDC`
+  and `EndOfFile`; every drawing record with its points and rectangles read in
+  all three coordinate forms (relative, compressed 16-bit and float) and its
+  brush, pen or path identifier where the type carries one; the state records
+  (`CLEAR`, the anti-alias, text-hint, interpolation, pixel-offset, compositing
+  and text-contrast records, `SAVE`, `RESTORE` and the container records); the
+  transforms (`SETWORLDTRANSFORM`, `MULTIPLYWORLDTRANSFORM`, the translate, scale
+  and rotate records, `SETPAGETRANSFORM`); the clipping records (`RESETCLIP`,
+  `SETCLIPRECT`, `SETCLIPPATH`, `SETCLIPREGION`, `OFFSETCLIP`); the image records
+  (`DRAWIMAGE`, `DRAWIMAGEPOINTS`), the text records (`DRAWSTRING`,
+  `DRAWDRIVERSTRING`); and the `OBJECT` envelope with its object type,
+  continuation flag and total size, plus `SERIALIZABLEOBJECT`.
 
 Every other record type, and any record whose payload does not match the layout
 its type calls for, is kept as a generic record with its type, size and payload
 bytes intact, so it still round-trips. Across the emf gem's whole corpus of 221
 valid files, 9 of 1 019 781 EMF records take that path: four whose type codes
 MS-EMF does not define, and five whose payloads are truncated below their
-layout in deliberately corrupted files. WMF and EMF+ are where the generic path
-still carries real content — the 45 WMF record types this crate has no layout
-for yet, and the EMF+ state, transform, clipping, text and image records plus
-the object table, of which 9 307 of 10 676 corpus records stay undecoded.
+layout in deliberately corrupted files. The same corpus holds 8 WMF records, 6
+of which decode; the two that stay generic carry a function code MS-WMF does not
+define. Of its 10 676 EMF+ records, 10 675 decode and one stays undecoded, an
+`EmfPlusComment` whose private payload the spec leaves opaque.
 
 Error behaviour: framing is strict, payloads are not. A truncated record, a size
 below the record header, an EMF or EMF+ size that is not a multiple of four, a
@@ -76,9 +91,13 @@ reports the typed record types per vocabulary, counted from the registries the
 decoders are built from, and what every file of a corpus does under the parser.
 `--corpus DIR` measures a corpus other than the one this repository holds.
 
-Not implemented: the remaining 45 WMF record types, the EMF+ record types listed
-above, bitmap and region-data decoding beyond the record fields, and any
-rendering.
+Not implemented: the four WMF record types whose payloads are table encodings
+(`CREATEPALETTE`, `SETPALENTRIES`, `ANIMATEPALETTE`, `CREATEREGION`), the EMF+
+records MS-EMFPLUS defines that neither the corpus nor the Ruby backend exercises
+(`STROKEFILLPATH`, `SETTSGRAPHICS`, `SETTSCLIP`) plus the private `COMMENT` and
+multi-format bodies, EMF+ object payloads beyond the envelope the `OBJECT`
+record provides, bitmap and region-data decoding beyond the record fields, and
+any rendering.
 
 == Plan
 
