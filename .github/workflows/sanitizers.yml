@@ -1,0 +1,49 @@
+name: sanitizers
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  address-sanitizer:
+    name: AddressSanitizer
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/checkout@v6
+        with:
+          repository: claricle/emf-testsuite
+          path: emf-testsuite
+      - uses: dtolnay/rust-toolchain@nightly
+        with:
+          components: rust-src
+          targets: x86_64-unknown-linux-gnu
+      - name: Test the workspace with AddressSanitizer
+        env:
+          RUSTFLAGS: -Zsanitizer=address
+        run: cargo test --workspace -Zbuild-std --target x86_64-unknown-linux-gnu
+
+  miri:
+    name: Miri (${{ matrix.package }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [emf-ffi, emf]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dtolnay/rust-toolchain@nightly
+        with:
+          components: miri, rust-src
+      - run: cargo miri setup
+      - name: Test with Miri
+        env:
+          # Integration tests read fixtures from the repository.
+          MIRIFLAGS: -Zmiri-disable-isolation
+        run: cargo miri test -p ${{ matrix.package }}

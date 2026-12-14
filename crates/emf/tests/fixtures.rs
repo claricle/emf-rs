@@ -57,6 +57,7 @@ fn every_fixture(kind: &str, extension: &str) -> Vec<String> {
 }
 
 #[test]
+#[cfg_attr(miri, ignore)] // Bulk corpus traversal is too slow in the interpreter.
 fn every_valid_fixture_parses() {
     for path in VALID {
         let bytes = read(path);
@@ -74,6 +75,7 @@ fn every_valid_fixture_parses() {
 }
 
 #[test]
+#[cfg_attr(miri, ignore)] // Bulk corpus serialization is too slow in the interpreter.
 fn every_valid_fixture_round_trips_byte_for_byte() {
     for path in VALID {
         let bytes = read(path);
@@ -137,6 +139,7 @@ fn every_synth_fixture_parses_or_reports_a_typed_error() {
 /// Counts how many records of each type the corpus holds, and how many of them
 /// the model decoded into a typed record.
 #[test]
+#[cfg_attr(miri, ignore)] // Bulk corpus traversal is too slow in the interpreter.
 fn the_corpus_decodes_into_typed_records() {
     let mut seen: BTreeMap<u32, usize> = BTreeMap::new();
     let mut generic: BTreeMap<u32, usize> = BTreeMap::new();
