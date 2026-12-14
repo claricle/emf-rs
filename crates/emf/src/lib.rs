@@ -36,6 +36,7 @@ use std::io::{self, Write};
 #[cfg(test)]
 mod tests;
 
+pub mod coverage;
 pub mod emf;
 pub mod emf_plus;
 pub mod error;
