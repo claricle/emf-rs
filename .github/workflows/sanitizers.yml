@@ -24,9 +24,16 @@ jobs:
           components: rust-src
           targets: x86_64-unknown-linux-gnu
       - name: Test the workspace with AddressSanitizer
-        env:
-          RUSTFLAGS: -Zsanitizer=address
-        run: cargo test --workspace -Zbuild-std --target x86_64-unknown-linux-gnu
+        run: |
+          # Linux rustc links its ASan runtime only into executables.
+          # Use Clang's shared runtime for both test binaries and the FFI cdylib.
+          asan_runtime="$(clang -print-file-name=libclang_rt.asan-x86_64.so)"
+          test -f "$asan_runtime"
+          asan_runtime_dir="$(dirname "$asan_runtime")"
+          export LD_LIBRARY_PATH="$asan_runtime_dir${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+          export RUSTFLAGS="-Zsanitizer=address -Zexternal-clangrt -Clinker=clang -Clink-arg=-fsanitize=address -Clink-arg=-shared-libasan"
+          export RUSTDOCFLAGS="$RUSTFLAGS"
+          cargo test --workspace -Zbuild-std --target x86_64-unknown-linux-gnu
 
   miri:
     name: Miri (${{ matrix.package }})
