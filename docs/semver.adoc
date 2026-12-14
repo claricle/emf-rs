@@ -1,0 +1,98 @@
+= Semantic versioning policy
+:toc:
+
+emf-rs follows https://semver.org/[Semantic Versioning 2.0.0]. The workspace
+shares one version (`workspace.package.version`), but three separate contracts
+hang off it. This page says what counts as a breaking change for each.
+
+Before 1.0.0 the usual semver rule applies: the minor number carries breaking
+changes and the patch number carries fixes. This policy describes what 1.0.0 and
+later promise.
+
+== The `emf` crate API
+
+Breaking (major bump):
+
+* Removing or renaming a public item: module, type, function, method, field,
+  variant, constant or trait.
+* Changing a public signature: parameter or return types, generics, borrowed
+  versus owned, the `Result` error type.
+* Adding a variant to a public enum, or a field to a struct with public fields,
+  unless the type is `#[non_exhaustive]`. This includes `ParseError`, `Metafile`,
+  `Format` and the record enums.
+* Changing a typed record's fields, or moving a record type between decoded and
+  generic. Callers match on these.
+* Making `parse` reject input it accepted before, other than input that
+  previously caused a panic or an out-of-bounds read.
+* Making `to_bytes` or `write_to` produce different bytes for a document parsed
+  from the same input. The round trip is part of the contract.
+* Raising the minimum supported Rust version, or the edition.
+
+Not breaking (minor or patch):
+
+* Adding a public item or method.
+* Accepting input that was rejected before.
+* Fixing a panic, an overflow or an out-of-bounds read.
+* Changing error message text. Match on the variant, not the string.
+* Changing the numbers in `receipts` and `coverage` reports. Their JSON shape is
+  fixed by `docs/coverage-schema.json` (see below).
+
+== The `emf-ffi` C ABI
+
+The C ABI is the set of `extern "C"` functions exported by `emf-ffi`, their
+signatures, the types they hand out, the ownership rules, and the meaning of
+their return values (null and zero conventions, `emf_last_error_message`).
+
+Breaking (major bump):
+
+* Removing or renaming an exported function.
+* Changing the parameter or return type, the calling convention, or the
+  nullability or ownership rules of an existing function.
+* Changing a constant a caller compares against, such as the values returned by
+  `emf_document_kind`.
+* Changing the layout of any struct that crosses the boundary.
+* Changing who must free a pointer, or how long a pointer stays valid.
+* Letting a panic cross the boundary. Every function catches panics today.
+
+Not breaking (minor):
+
+* Adding an exported function or constant.
+* Fixing a memory-safety bug while keeping the documented contract.
+
+The string returned by `emf_rs_version` follows the workspace version.
+
+== The ABI version the gem checks
+
+The emf gem checks an integer ABI version before it uses the native library. That
+integer is separate from the crate version: it counts incompatible changes to the
+contract between the gem and the library, including the snapshot formats the gem
+reads.
+
+* It is bumped on exactly the breaking C ABI changes listed above, and on any
+  incompatible change to a snapshot or serialization format the gem consumes. It
+  is never bumped for an additive change.
+* A bump of the ABI version always comes with a major bump of `emf-ffi`, and a
+  major bump of `emf-ffi` for an ABI break always comes with a bump of the ABI
+  version.
+* It never goes down, and a published value is never reused for a different
+  contract.
+* Changing it is a release decision: its own change, with a changelog entry under
+  *Changed*.
+
+NOTE: `emf-ffi` does not export an ABI version function today; it exports only
+the library version string `emf_rs_version`. Adding one, and aligning with the
+gem's contract, is separate work. This policy only fixes how the number moves
+once it exists.
+
+== Other shared contracts
+
+`docs/coverage-schema.json` is shared with the Ruby side. Adding an optional
+property is a minor change; removing or renaming a property, or making one
+required, is breaking.
+
+== Process
+
+* Every user-visible change goes into `CHANGELOG.adoc` under *Unreleased*, in the
+  section for its kind, and breaking changes are marked as such.
+* Version bumps, tags and publishing are done in a release change, never together
+  with feature work.
