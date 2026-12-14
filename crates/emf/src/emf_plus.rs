@@ -628,9 +628,7 @@ impl EmfPlusRecord {
             }
             EmfPlusBodyKind::Ellipse => read_ellipse(self, &mut reader).map(EmfPlusBody::Ellipse),
             EmfPlusBodyKind::Arc => read_arc(self, &mut reader).map(EmfPlusBody::Arc),
-            EmfPlusBodyKind::BrushId => {
-                read_object_id(self, &mut reader).map(EmfPlusBody::BrushId)
-            }
+            EmfPlusBodyKind::BrushId => read_object_id(self, &mut reader).map(EmfPlusBody::BrushId),
             EmfPlusBodyKind::Image => read_image(self, &mut reader).map(EmfPlusBody::Image),
             EmfPlusBodyKind::ImagePoints => {
                 read_image_points(self, &mut reader).map(EmfPlusBody::ImagePoints)
@@ -647,22 +645,15 @@ impl EmfPlusRecord {
                 .map(|(x, y)| EmfPlusBody::RenderingOrigin(EmfPlusRenderingOrigin { x, y })),
             EmfPlusBodyKind::Stack => reader.read_u32().ok().map(EmfPlusBody::Stack),
             EmfPlusBodyKind::Matrix => read_xform(&mut reader).map(EmfPlusBody::Matrix),
-            EmfPlusBodyKind::Delta => {
-                read_delta(&mut reader).map(|delta| EmfPlusBody::Delta(delta))
-            }
-            EmfPlusBodyKind::OffsetClip => {
-                read_delta(&mut reader).map(|delta| EmfPlusBody::OffsetClip(delta))
-            }
+            EmfPlusBodyKind::Delta => read_delta(&mut reader).map(EmfPlusBody::Delta),
+            EmfPlusBodyKind::OffsetClip => read_delta(&mut reader).map(EmfPlusBody::OffsetClip),
             EmfPlusBodyKind::Angle => reader.read_f32().ok().map(EmfPlusBody::Angle),
-            EmfPlusBodyKind::PageTransform => reader
-                .read_f32()
-                .ok()
-                .map(|page_scale| {
-                    EmfPlusBody::PageTransform(EmfPlusPageTransform {
-                        page_unit: (self.flags & 0x00FF) as u8,
-                        page_scale,
-                    })
-                }),
+            EmfPlusBodyKind::PageTransform => reader.read_f32().ok().map(|page_scale| {
+                EmfPlusBody::PageTransform(EmfPlusPageTransform {
+                    page_unit: (self.flags & 0x00FF) as u8,
+                    page_scale,
+                })
+            }),
             EmfPlusBodyKind::ClipRect => read_rect_f(&mut reader).map(|rect| {
                 EmfPlusBody::ClipRect(EmfPlusClipRect {
                     combine_mode: ((self.flags & 0x0F00) >> 8) as u8,
@@ -673,8 +664,9 @@ impl EmfPlusRecord {
                 read_begin_container(self, &mut reader).map(EmfPlusBody::BeginContainer)
             }
             EmfPlusBodyKind::Object => read_object(self, &mut reader).map(EmfPlusBody::Object),
-            EmfPlusBodyKind::SerializableObject => read_serializable_object(self, &mut reader)
-                .map(EmfPlusBody::SerializableObject),
+            EmfPlusBodyKind::SerializableObject => {
+                read_serializable_object(self, &mut reader).map(EmfPlusBody::SerializableObject)
+            }
             EmfPlusBodyKind::FlagValue => Some(EmfPlusBody::FlagValue(flag_value(self))),
             EmfPlusBodyKind::Undecoded => None,
         };

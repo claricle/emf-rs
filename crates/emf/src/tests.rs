@@ -335,7 +335,10 @@ fn exposes_an_emf_plus_stream_with_its_typed_header() {
         })
         .expect("the stream holds EmfPlusDrawLines");
     assert_eq!(points.count, 3);
-    assert_eq!(points.brush_id, None, "DrawLines names its pen in the flags");
+    assert_eq!(
+        points.brush_id, None,
+        "DrawLines names its pen in the flags"
+    );
     match points.points {
         EmfPlusPointData::Float(values) => {
             assert_eq!(values.len(), 3);
@@ -1084,4 +1087,268 @@ fn every_msf_emf_record_type_has_a_layout() {
     }
     assert_eq!(typed.len(), 118);
     assert_eq!(TYPED_RECORD_TYPES.len(), 118);
+}
+
+/// Splices `records` into the standard WMF fixture, before its `META_EOF`.
+fn wmf_with(records: &[u8]) -> Vec<u8> {
+    let data = fixture("synth/standard-polygon.wmf");
+    let eof_at = data.len() - 6;
+    let mut spliced = data[..eof_at].to_vec();
+    spliced.extend_from_slice(records);
+    spliced.extend_from_slice(&data[eof_at..]);
+    spliced
+}
+
+/// Builds one WMF record from its function code and parameter bytes.
+fn wmf_record(function: u16, params: &[u8]) -> Vec<u8> {
+    let mut record = Vec::with_capacity(6 + params.len());
+    record.extend_from_slice(&(((3 + params.len() / 2) as u32).to_le_bytes()));
+    record.extend_from_slice(&function.to_le_bytes());
+    record.extend_from_slice(params);
+    record
+}
+
+/// Appends one WMF record to a record sequence.
+fn push_wmf_record(records: &mut Vec<u8>, function: u16, params: &[u8]) {
+    records.extend_from_slice(wmf_record(function, params).as_slice());
+}
+
+#[test]
+fn decodes_the_wmf_state_and_transform_records() {
+    let mut params = Vec::new();
+    push_wmf_record(&mut params, 0x020F, &[7, 0, 9, 0]); // OffsetWindowOrg
+    push_wmf_record(&mut params, 0x0410, &[1, 0, 2, 0, 3, 0, 4, 0]); // ScaleWindowExt
+    push_wmf_record(&mut params, 0x0107, &[3, 0]); // SetStretchBltMode
+    push_wmf_record(&mut params, 0x0209, &[0x12, 0x34, 0x56, 0x00]); // SetTextColor
+    push_wmf_record(&mut params, 0x0127, &[250, 255]); // RestoreDc
+    push_wmf_record(&mut params, 0x001E, &[]); // SaveDc
+    push_wmf_record(&mut params, 0x061D, &[5, 0, 0, 0, 20, 0, 30, 0, 4, 0, 5, 0]); // PatBlt
+    push_wmf_record(
+        &mut params,
+        0x0817,
+        &[
+            40, 0, 50, 0, 10, 0, 20, 0, // radial end points
+            60, 0, 70, 0, 5, 0, 10, 0, // the rectangle
+        ],
+    ); // Arc
+
+    let data = wmf_with(&params);
+    let metafile = crate::parse(&data).expect("the spliced metafile parses");
+    assert_eq!(
+        metafile.to_bytes(),
+        data,
+        "every record writes back verbatim"
+    );
+    let records = metafile.as_wmf().expect("fixture is a WMF").records();
+
+    let origin = records
+        .iter()
+        .find_map(|record| match record {
+            WmfRecord::OffsetWindowOrg(record) => Some((record.point, record.tail.len())),
+            _ => None,
+        })
+        .expect("the splice holds META_OFFSETWINDOWORG");
+    assert_eq!(origin, (PointS::new(9, 7), 0));
+
+    let scale = records
+        .iter()
+        .find_map(|record| match record {
+            WmfRecord::ScaleWindowExt(record) => {
+                Some((record.x_num, record.x_denom, record.y_num, record.y_denom))
+            }
+            _ => None,
+        })
+        .expect("the splice holds META_SCALEWINDOWEXT");
+    // The wire order is y denominator, y numerator, x denominator, x numerator.
+    assert_eq!(scale, (4, 3, 2, 1));
+
+    let pat_blt = records
+        .iter()
+        .find_map(|record| match record {
+            WmfRecord::PatBlt(record) => {
+                Some((record.raster_operation, record.width, record.x_left))
+            }
+            _ => None,
+        })
+        .expect("the splice holds META_PATBLT");
+    assert_eq!(pat_blt, (5, 30, 5));
+
+    let arc = records
+        .iter()
+        .find_map(|record| match record {
+            WmfRecord::Arc(record) => Some((record.x_radial1, record.rect.left)),
+            _ => None,
+        })
+        .expect("the splice holds META_ARC");
+    assert_eq!(arc, (20, 10));
+}
+
+#[test]
+fn keeps_a_wmf_tail_that_follows_a_fixed_payload() {
+    // A record larger than the layout its function names still decodes, and
+    // the extra bytes are written back after the payload.
+    let mut record = wmf_record(0x0107, &[3, 0]);
+    record[0] = 5; // five words: two words of payload instead of one
+    record.extend_from_slice(&[0xAB, 0xCD]);
+    let data = wmf_with(&record);
+
+    let metafile = crate::parse(&data).expect("the spliced metafile parses");
+    assert_eq!(metafile.to_bytes(), data);
+    let records = metafile.as_wmf().expect("fixture is a WMF").records();
+    let mode = records
+        .iter()
+        .find_map(|record| match record {
+            WmfRecord::SetStretchBltMode(record) => Some((record.value, record.tail.clone())),
+            _ => None,
+        })
+        .expect("the splice holds META_SETSTRETCHBLTMODE");
+    assert_eq!(mode, (3, vec![0xAB, 0xCD]));
+}
+
+#[test]
+fn decodes_a_wmf_text_record_and_its_spacing() {
+    // META_EXTTEXTOUT: y, x, the string length, options, the string, the
+    // alignment byte, and one spacing value per character.
+    let mut params = Vec::new();
+    params.extend_from_slice(&[10, 0, 20, 0]); // y, x
+    params.extend_from_slice(&[3, 0]); // StringLength
+    params.extend_from_slice(&[0, 0]); // fwOpts: no rectangle
+    params.extend_from_slice(b"abc");
+    params.push(0); // the odd-length string's alignment byte
+    params.extend_from_slice(&[1, 0, 2, 0, 3, 0]); // Dx
+    let data = wmf_with(&wmf_record(0x0A32, &params));
+
+    let metafile = crate::parse(&data).expect("the spliced metafile parses");
+    assert_eq!(metafile.to_bytes(), data);
+    let records = metafile.as_wmf().expect("fixture is a WMF").records();
+    let text = records
+        .iter()
+        .find_map(|record| match record {
+            WmfRecord::ExtTextOut(record) => {
+                Some((record.x, record.y, record.text.clone(), record.dx.clone()))
+            }
+            _ => None,
+        })
+        .expect("the splice holds META_EXTTEXTOUT");
+    assert_eq!(text, (20, 10, b"abc".to_vec(), vec![1, 2, 3]));
+}
+
+/// Frames EMF+ records into a stream the way an `EMR_COMMENT_EMFPLUS` does.
+fn emf_plus_stream(records: &[u8]) -> crate::emf_plus::EmfPlusStream {
+    let mut stream = crate::emf_plus::EmfPlusStream::empty();
+    stream
+        .extend_from_comment(records)
+        .expect("the records are whole");
+    stream
+}
+
+/// Builds one EMF+ record from its type, flags and data.
+fn emf_plus_record(record_type: u16, flags: u16, data: &[u8]) -> Vec<u8> {
+    let mut record = Vec::with_capacity(12 + data.len());
+    record.extend_from_slice(&record_type.to_le_bytes());
+    record.extend_from_slice(&flags.to_le_bytes());
+    record.extend_from_slice(&((12 + data.len()) as u32).to_le_bytes());
+    record.extend_from_slice(&(data.len() as u32).to_le_bytes());
+    record.extend_from_slice(data);
+    record
+}
+
+/// Appends one EMF+ record to a record sequence.
+fn push_emf_plus_record(records: &mut Vec<u8>, record_type: u16, flags: u16, data: &[u8]) {
+    records.extend_from_slice(emf_plus_record(record_type, flags, data).as_slice());
+}
+
+#[test]
+fn decodes_the_emf_plus_state_and_transform_records() {
+    let mut bytes = Vec::new();
+    push_emf_plus_record(&mut bytes, 0x402A, 0, &[0; 24]); // SetWorldTransform
+    push_emf_plus_record(
+        &mut bytes,
+        0x402E,
+        0x2000,
+        &[0x00, 0x00, 0x80, 0x3F, 0x00, 0x00, 0x00, 0x40],
+    ); // ScaleWorldTransform 1, 2
+    push_emf_plus_record(&mut bytes, 0x4025, 0, &[7, 0, 0, 0]); // Save
+    push_emf_plus_record(&mut bytes, 0x4032, 0x0200, &[0; 16]); // SetClipRect
+    push_emf_plus_record(&mut bytes, 0x401E, 0x0005, &[]); // SetAntiAliasMode
+
+    let stream = emf_plus_stream(&bytes);
+    let records = stream.records();
+    assert!(matches!(
+        records[0].body(),
+        EmfPlusBody::Matrix(XForm {
+            m11: 0.0,
+            dy: 0.0,
+            ..
+        })
+    ));
+    match records[1].body() {
+        EmfPlusBody::Delta(delta) => assert_eq!((delta.dx, delta.dy), (1.0, 2.0)),
+        other => panic!("expected a scale delta, found {other:?}"),
+    }
+    assert_eq!(records[2].body(), EmfPlusBody::Stack(7));
+    match records[3].body() {
+        EmfPlusBody::ClipRect(clip) => assert_eq!(clip.combine_mode, 2),
+        other => panic!("expected a clip rectangle, found {other:?}"),
+    }
+    assert_eq!(
+        records[4].body(),
+        EmfPlusBody::FlagValue(crate::emf_plus::EmfPlusFlagValue {
+            value: 2,
+            mask: 0x00FE,
+        })
+    );
+}
+
+#[test]
+fn decodes_an_emf_plus_object_envelope_and_its_string() {
+    let mut bytes = Vec::new();
+    // An EmfPlusBrush object: type 2 in the second flags byte, id 0x16.
+    push_emf_plus_record(&mut bytes, 0x4008, 0x0216, &[0x11; 8]);
+    // The same object, continued from a previous chunk.
+    push_emf_plus_record(&mut bytes, 0x4008, 0x8217, &[12, 0, 0, 0, 0x22, 0x22, 0, 0]);
+    // EmfPlusDrawString: brush, format, four characters, a layout rectangle.
+    let mut string = Vec::new();
+    string.extend_from_slice(&[1, 0, 0, 0]); // BrushId
+    string.extend_from_slice(&[2, 0, 0, 0]); // FormatID
+    string.extend_from_slice(&[4, 0, 0, 0]); // Length
+    string.extend_from_slice(&[0; 16]); // LayoutRect
+    for character in "abcd".encode_utf16() {
+        string.extend_from_slice(&character.to_le_bytes());
+    }
+    push_emf_plus_record(&mut bytes, 0x401C, 0x8000, &string);
+
+    let stream = emf_plus_stream(&bytes);
+    match stream.records()[0].body() {
+        EmfPlusBody::Object(object) => {
+            assert_eq!(object.object_type, 2);
+            assert!(!object.continued);
+            assert_eq!(object.total_object_size, None);
+            assert_eq!(object.data, vec![0x11; 8]);
+        }
+        other => panic!("expected an object, found {other:?}"),
+    }
+    match stream.records()[1].body() {
+        EmfPlusBody::Object(object) => {
+            assert!(object.continued);
+            assert_eq!(object.total_object_size, Some(12));
+            assert_eq!(object.data, vec![0x22, 0x22, 0, 0]);
+        }
+        other => panic!("expected a continued object, found {other:?}"),
+    }
+    match stream.records()[2].body() {
+        EmfPlusBody::String(text) => assert_eq!(text.text, "abcd"),
+        other => panic!("expected a string, found {other:?}"),
+    }
+}
+
+#[test]
+fn leaves_an_emf_plus_body_that_does_not_fit_undecoded() {
+    // A SetWorldTransform with no matrix bytes is named but not decoded.
+    let stream = emf_plus_stream(emf_plus_record(0x402A, 0, &[]).as_slice());
+    assert_eq!(
+        stream.records()[0].record_type_name(),
+        "EmfPlusSetWorldTransform"
+    );
+    assert_eq!(stream.records()[0].body(), EmfPlusBody::Unknown);
 }
