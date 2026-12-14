@@ -21,3 +21,24 @@ jobs:
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo test --workspace
       - run: cargo build -p emf-ffi
+
+  receipts:
+    name: Measured correctness receipts
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dtolnay/rust-toolchain@stable
+      # Every count in the receipt is measured from this checkout: the record
+      # types come from the registries the decoders are built from, and the
+      # corpus statistics from parsing the committed fixtures.
+      - name: Emit the receipt
+        run: cargo run --example receipts -- --out receipts-emf.json
+      - name: Check the receipt is JSON
+        run: python3 -m json.tool receipts-emf.json > /dev/null
+      - name: Upload the receipt
+        uses: actions/upload-artifact@v4
+        with:
+          name: receipts-emf
+          path: receipts-emf.json

@@ -1474,12 +1474,26 @@ impl EmfPayload for EofRecord {
     }
 }
 
+/// One EMF record type the model has a typed layout for.
+///
+/// The values come from the same table the [`EmfRecord`] enum is built from, so
+/// the set of typed record types cannot be counted one way here and another way
+/// in the decoder.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EmfRecordType {
+    /// The record type code as it appears on the wire.
+    pub code: u32,
+    /// The record type name as spelled in MS-EMF.
+    pub name: &'static str,
+}
+
 /// Builds [`EmfRecord`] from one table of record types.
 ///
 /// Each row names the variant, its payload type, the MS-EMF record type code
-/// and the spec's name for the record. Decoding, encoding, `record_type` and
-/// `record_type_name` are all derived from the table, so a new record type
-/// cannot be added to one of them and forgotten in another.
+/// and the spec's name for the record. Decoding, encoding, `record_type`,
+/// `record_type_name` and [`TYPED_RECORD_TYPES`] are all derived from the
+/// table, so a new record type cannot be added to one of them and forgotten in
+/// another.
 macro_rules! emf_records {
     (
         $(
@@ -1487,6 +1501,17 @@ macro_rules! emf_records {
             $variant:ident ($payload:ty) => $code:path, $name:expr;
         )*
     ) => {
+        /// Every EMF record type the model has a typed layout for, in the order
+        /// the table declares them.
+        ///
+        /// A record type outside this table is still walked and round-tripped,
+        /// as an [`EmfRecord::Generic`] record.
+        pub const TYPED_RECORD_TYPES: &[EmfRecordType] = &[
+            $(
+                EmfRecordType { code: $code, name: $name },
+            )*
+        ];
+
         /// One record of an EMF metafile.
         ///
         /// Variants whose payload the model decodes carry the decoded fields;

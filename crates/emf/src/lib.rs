@@ -16,6 +16,11 @@
 //! for is kept as a [`Record`] with its bytes intact, so it still round-trips.
 //! No input path panics.
 //!
+//! [`receipts`] measures what that is worth: how many record types the model
+//! has a typed layout for, counted from the registries the decoders are built
+//! from, and what the committed fixture corpus does under the parser. Nothing it
+//! reports is written down by hand.
+//!
 //! ```
 //! let bytes = std::fs::read("tests/fixtures/emf/valid/test-030.emf")?;
 //! let metafile = emf::parse(&bytes)?;
@@ -35,16 +40,17 @@ pub mod emf;
 pub mod emf_plus;
 pub mod error;
 pub mod geom;
+pub mod receipts;
 pub mod record;
 pub mod wmf;
 
 mod reader;
 mod writer;
 
-pub use emf::{EmfDocument, EmfHeader, EmfPayload, EmfRecord};
+pub use emf::{EmfDocument, EmfHeader, EmfPayload, EmfRecord, EmfRecordType, TYPED_RECORD_TYPES};
 pub use emf_plus::{
-    EmfPlusBody, EmfPlusHeader, EmfPlusPointData, EmfPlusRecord, EmfPlusRect, EmfPlusRectData,
-    EmfPlusStream,
+    EmfPlusBody, EmfPlusHeader, EmfPlusPointData, EmfPlusRecord, EmfPlusRecordType, EmfPlusRect,
+    EmfPlusRectData, EmfPlusStream, RECORD_TYPES,
 };
 pub use error::ParseError;
 pub use geom::{
@@ -52,7 +58,7 @@ pub use geom::{
     PointS, RectC, RectF, RectL, RectS, SizeL, SizeS, XForm,
 };
 pub use record::Record;
-pub use wmf::{GenericRecord, PlaceableHeader, WmfDocument, WmfHeader, WmfRecord};
+pub use wmf::{GenericRecord, PlaceableHeader, WmfDocument, WmfHeader, WmfRecord, WmfRecordType};
 
 /// The format a metafile was recognized as.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

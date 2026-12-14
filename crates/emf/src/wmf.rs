@@ -500,68 +500,6 @@ pub enum WmfRecord {
 }
 
 impl WmfRecord {
-    /// The record's function code as declared on the wire.
-    pub fn function(&self) -> u16 {
-        match self {
-            Self::Eof(_) => META_EOF,
-            Self::MoveTo(record) => record.function,
-            Self::LineTo(record) => record.function,
-            Self::SetWindowOrg(record) => record.function,
-            Self::SetViewportOrg(record) => record.function,
-            Self::SetWindowExt(record) => record.function,
-            Self::SetViewportExt(record) => record.function,
-            Self::Ellipse(record) => record.function,
-            Self::Rectangle(record) => record.function,
-            Self::RoundRect(record) => record.function,
-            Self::IntersectClipRect(record) => record.function,
-            Self::Polygon(record) => record.function,
-            Self::Polyline(record) => record.function,
-            Self::PolyPolygon(record) => record.function,
-            Self::SetPixel(record) => record.function,
-            Self::SetBkColor(record) => record.function,
-            Self::SetBkMode(record) => record.function,
-            Self::SetMapMode(record) => record.function,
-            Self::SetRop2(record) => record.function,
-            Self::SetPolyFillMode(record) => record.function,
-            Self::SelectObject(record) => record.function,
-            Self::DeleteObject(record) => record.function,
-            Self::CreatePenIndirect(record) => record.function,
-            Self::CreateBrushIndirect(record) => record.function,
-            Self::Generic(record) => record.function,
-        }
-    }
-
-    /// The record type name as spelled in MS-WMF.
-    pub fn record_type_name(&self) -> &'static str {
-        match self {
-            Self::Eof(_) => "META_EOF",
-            Self::MoveTo(_) => "META_MOVETO",
-            Self::LineTo(_) => "META_LINETO",
-            Self::SetWindowOrg(_) => "META_SETWINDOWORG",
-            Self::SetViewportOrg(_) => "META_SETVIEWPORTORG",
-            Self::SetWindowExt(_) => "META_SETWINDOWEXT",
-            Self::SetViewportExt(_) => "META_SETVIEWPORTEXT",
-            Self::Ellipse(_) => "META_ELLIPSE",
-            Self::Rectangle(_) => "META_RECTANGLE",
-            Self::RoundRect(_) => "META_ROUNDRECT",
-            Self::IntersectClipRect(_) => "META_INTERSECTCLIPRECT",
-            Self::Polygon(_) => "META_POLYGON",
-            Self::Polyline(_) => "META_POLYLINE",
-            Self::PolyPolygon(_) => "META_POLYPOLYGON",
-            Self::SetPixel(_) => "META_SETPIXEL",
-            Self::SetBkColor(_) => "META_SETBKCOLOR",
-            Self::SetBkMode(_) => "META_SETBKMODE",
-            Self::SetMapMode(_) => "META_SETMAPMODE",
-            Self::SetRop2(_) => "META_SETROP2",
-            Self::SetPolyFillMode(_) => "META_SETPOLYFILLMODE",
-            Self::SelectObject(_) => "META_SELECTOBJECT",
-            Self::DeleteObject(_) => "META_DELETEOBJECT",
-            Self::CreatePenIndirect(_) => "META_CREATEPENINDIRECT",
-            Self::CreateBrushIndirect(_) => "META_CREATEBRUSHINDIRECT",
-            Self::Generic(_) => "META_UNKNOWN",
-        }
-    }
-
     /// Total record size in bytes, as it is written.
     pub fn size_bytes(&self) -> usize {
         RECORD_HEADER_SIZE + self.params_len()
@@ -657,33 +595,7 @@ impl WmfRecord {
                 tail: params.to_vec(),
             });
         }
-        let decoded = match function & 0x00FF {
-            0x14 => read_point(function, params).map(Self::MoveTo),
-            0x13 => read_point(function, params).map(Self::LineTo),
-            0x0B => read_point(function, params).map(Self::SetWindowOrg),
-            0x0D => read_point(function, params).map(Self::SetViewportOrg),
-            0x0C => read_size(function, params).map(Self::SetWindowExt),
-            0x0E => read_size(function, params).map(Self::SetViewportExt),
-            0x18 => read_rect(function, params).map(Self::Ellipse),
-            0x1B => read_rect(function, params).map(Self::Rectangle),
-            0x16 => read_rect(function, params).map(Self::IntersectClipRect),
-            0x1C => read_round_rect(function, params).map(Self::RoundRect),
-            0x24 => read_poly(function, params).map(Self::Polygon),
-            0x25 => read_poly(function, params).map(Self::Polyline),
-            0x38 => read_poly_polygon(function, params).map(Self::PolyPolygon),
-            0x1F => read_set_pixel(function, params).map(Self::SetPixel),
-            0x01 => read_color(function, params).map(Self::SetBkColor),
-            0x02 => read_mode(function, params).map(Self::SetBkMode),
-            0x03 => read_mode(function, params).map(Self::SetMapMode),
-            0x04 => read_mode(function, params).map(Self::SetRop2),
-            0x06 => read_mode(function, params).map(Self::SetPolyFillMode),
-            0x2D => read_object(function, params).map(Self::SelectObject),
-            0xF0 => read_object(function, params).map(Self::DeleteObject),
-            0xFA => read_pen(function, params).map(Self::CreatePenIndirect),
-            0xFC => read_brush(function, params).map(Self::CreateBrushIndirect),
-            _ => None,
-        };
-        decoded.unwrap_or_else(|| {
+        Self::decode_typed(function, params).unwrap_or_else(|| {
             Self::Generic(GenericRecord {
                 function,
                 size_words,
@@ -691,6 +603,117 @@ impl WmfRecord {
             })
         })
     }
+}
+
+/// One WMF record type the model has a typed layout for.
+///
+/// The values come from the same table the [`WmfRecord`] decoder is built from,
+/// so the set of typed record types cannot be counted one way here and another
+/// way in the decoder.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WmfRecordType {
+    /// The record's function code as it appears on the wire.
+    pub code: u16,
+    /// The record type name as spelled in MS-WMF.
+    pub name: &'static str,
+}
+
+/// Builds the WMF record registry from one table of record types.
+///
+/// Each row names the variant, the MS-WMF function-code constant, the spec's
+/// name for the record and the reader that decodes its parameters. The decode
+/// dispatch, [`WmfRecord::function`], [`WmfRecord::record_type_name`] and
+/// [`TYPED_RECORD_TYPES`] are all derived from the table, so a record type
+/// cannot be added to one of them and forgotten in another.
+///
+/// The dispatch matches the low byte of the function code, which is the only
+/// part MS-WMF section 2.3.1 constrains for most records; the full code is kept
+/// on the record so serialization stays byte-exact.
+macro_rules! wmf_records {
+    (
+        $(
+            $variant:ident => $code:ident, $name:expr, $read:path;
+        )*
+    ) => {
+        /// Every WMF record type the model has a typed layout for, `META_EOF`
+        /// first and the rest in ascending function-code order.
+        ///
+        /// A record type outside this table is still walked and round-tripped,
+        /// as a [`WmfRecord::Generic`] record.
+        pub const TYPED_RECORD_TYPES: &[WmfRecordType] = &[
+            WmfRecordType {
+                code: META_EOF,
+                name: "META_EOF",
+            },
+            $(
+                WmfRecordType {
+                    code: $code,
+                    name: $name,
+                },
+            )*
+        ];
+
+        impl WmfRecord {
+            /// The record's function code as declared on the wire.
+            pub fn function(&self) -> u16 {
+                match self {
+                    Self::Eof(_) => META_EOF,
+                    $( Self::$variant(record) => record.function, )*
+                    Self::Generic(record) => record.function,
+                }
+            }
+
+            /// The record type name as spelled in MS-WMF.
+            pub fn record_type_name(&self) -> &'static str {
+                match self {
+                    Self::Eof(_) => "META_EOF",
+                    $( Self::$variant(_) => $name, )*
+                    Self::Generic(_) => "META_UNKNOWN",
+                }
+            }
+
+            /// Decodes the parameters of one typed record type, leaving
+            /// [`WmfRecord::Eof`] and [`WmfRecord::Generic`] to the caller.
+            fn decode_typed(function: u16, params: &[u8]) -> Option<Self> {
+                match function & 0x00FF {
+                    $( low_byte::$code => $read(function, params).map(Self::$variant), )*
+                    _ => None,
+                }
+            }
+        }
+
+        /// The low byte of each typed record type's function code, which is
+        /// what the dispatch matches on.
+        mod low_byte {
+            $( pub(crate) const $code: u16 = super::$code & 0x00FF; )*
+        }
+    };
+}
+
+wmf_records! {
+    SetBkMode => META_SETBKMODE, "META_SETBKMODE", read_mode;
+    SetMapMode => META_SETMAPMODE, "META_SETMAPMODE", read_mode;
+    SetRop2 => META_SETROP2, "META_SETROP2", read_mode;
+    SetPolyFillMode => META_SETPOLYFILLMODE, "META_SETPOLYFILLMODE", read_mode;
+    SelectObject => META_SELECTOBJECT, "META_SELECTOBJECT", read_object;
+    DeleteObject => META_DELETEOBJECT, "META_DELETEOBJECT", read_object;
+    CreatePenIndirect => META_CREATEPENINDIRECT, "META_CREATEPENINDIRECT", read_pen;
+    SetBkColor => META_SETBKCOLOR, "META_SETBKCOLOR", read_color;
+    SetWindowOrg => META_SETWINDOWORG, "META_SETWINDOWORG", read_point;
+    SetWindowExt => META_SETWINDOWEXT, "META_SETWINDOWEXT", read_size;
+    SetViewportOrg => META_SETVIEWPORTORG, "META_SETVIEWPORTORG", read_point;
+    SetViewportExt => META_SETVIEWPORTEXT, "META_SETVIEWPORTEXT", read_size;
+    LineTo => META_LINETO, "META_LINETO", read_point;
+    MoveTo => META_MOVETO, "META_MOVETO", read_point;
+    CreateBrushIndirect => META_CREATEBRUSHINDIRECT, "META_CREATEBRUSHINDIRECT", read_brush;
+    Polygon => META_POLYGON, "META_POLYGON", read_poly;
+    Polyline => META_POLYLINE, "META_POLYLINE", read_poly;
+    IntersectClipRect => META_INTERSECTCLIPRECT, "META_INTERSECTCLIPRECT", read_rect;
+    Ellipse => META_ELLIPSE, "META_ELLIPSE", read_rect;
+    Rectangle => META_RECTANGLE, "META_RECTANGLE", read_rect;
+    RoundRect => META_ROUNDRECT, "META_ROUNDRECT", read_round_rect;
+    SetPixel => META_SETPIXEL, "META_SETPIXEL", read_set_pixel;
+    PolyPolygon => META_POLYPOLYGON, "META_POLYPOLYGON", read_poly_polygon;
 }
 
 fn write_point<W: Write>(out: &mut W, record: &PointRecord) -> io::Result<()> {

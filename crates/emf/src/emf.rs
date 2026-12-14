@@ -17,7 +17,7 @@ use crate::writer::WriteExt;
 
 pub mod records;
 
-pub use records::{CommentRecord, EmfPayload, EmfRecord};
+pub use records::{CommentRecord, EmfPayload, EmfRecord, EmfRecordType, TYPED_RECORD_TYPES};
 
 /// `EMR_HEADER`: the first record of every EMF metafile.
 pub const EMR_HEADER: u32 = 1;
