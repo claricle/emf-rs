@@ -1074,9 +1074,7 @@ impl WmfRecord {
             | Self::SetTextCharExtra(record) => 2 + record.tail.len(),
             Self::SetMapperFlags(record) | Self::ResizePalette(record) => 4 + record.tail.len(),
             Self::SetTextColor(record) => ColorRef::SIZE + record.tail.len(),
-            Self::SetTextJustification(record) | Self::SetLayout(record) => {
-                4 + record.tail.len()
-            }
+            Self::SetTextJustification(record) | Self::SetLayout(record) => 4 + record.tail.len(),
             Self::InvertRegion(record)
             | Self::PaintRegion(record)
             | Self::SelectClipRegion(record)
@@ -1089,9 +1087,7 @@ impl WmfRecord {
             Self::Escape(record) => {
                 4 + record.data.len() + record.padding.map_or(0, |_| 1) + record.tail.len()
             }
-            Self::TextOut(record) => {
-                2 + record.text.len() + record.padding.len() + 4
-            }
+            Self::TextOut(record) => 2 + record.text.len() + record.padding.len() + 4,
             Self::ExtTextOut(record) => {
                 8 + record.rectangle.map_or(0, |_| RectS::SIZE)
                     + record.text.len()
