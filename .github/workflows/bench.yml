@@ -1,0 +1,167 @@
+name: Benchmark regression gate
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: head
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Measure both commits on this runner
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          mkdir results
+          {
+            echo '# Benchmark regression gate'
+            echo "Base: $BASE_SHA"
+            echo "Head: $HEAD_SHA"
+            echo '```text'
+            rustc -Vv
+            uname -a
+            lscpu
+            echo '```'
+          } > results/comparison.md
+          for revision in base head; do
+            (
+              cd "$revision"
+              # Separate output directories prevent stale Criterion data or binaries.
+              export CARGO_TARGET_DIR="$GITHUB_WORKSPACE/results/$revision/target"
+              cargo bench -p emf --bench parse -- --noplot
+              cargo bench -p emf --bench alloc > "$GITHUB_WORKSPACE/results/$revision/alloc.json"
+            )
+          done
+      - name: Compare time and peak allocation (including gate self-tests)
+        run: |
+          cat > "$RUNNER_TEMP/compare.py" <<'PY'
+          import json
+          import math
+          import sys
+          import tempfile
+          from pathlib import Path
+
+          LIMITS = {"time_ns": 1.20, "peak_bytes": 1.10}
+
+          def read(root):
+              rows = {}
+              for path in root.glob("target/criterion/**/new/benchmark.json"):
+                  benchmark = json.loads(path.read_text())
+                  key = (benchmark["function_id"], benchmark["value_str"])
+                  if key in rows:
+                      raise ValueError(f"duplicate timing row: {key}")
+                  estimates = json.loads(path.with_name("estimates.json").read_text())
+                  rows[key] = {"time_ns": estimates["median"]["point_estimate"]}
+              allocations = json.loads((root / "alloc.json").read_text())
+              seen = set()
+              for row in allocations:
+                  key = (row["operation"], row["fixture"])
+                  if key in seen or key not in rows:
+                      raise ValueError(f"duplicate or unmatched allocation row: {key}")
+                  seen.add(key)
+                  rows[key].update(peak_bytes=row["peak_bytes"], input_bytes=row["input_bytes"])
+              if not rows or seen != rows.keys():
+                  raise ValueError("missing timing or allocation measurements")
+              return rows
+
+          def compare(base, head):
+              if not base or base.keys() != head.keys():
+                  raise ValueError("benchmark row sets differ or are empty")
+              report = ["", "Time limit: +20%; peak requested allocation limit: +10%.", "",
+                        "| Operation / fixture | Metric | Base | Head | Change | Result |",
+                        "| --- | --- | ---: | ---: | ---: | --- |"]
+              failed = False
+              for key in sorted(base):
+                  if base[key]["input_bytes"] != head[key]["input_bytes"]:
+                      raise ValueError(f"fixture size changed: {key}")
+                  for metric, limit in LIMITS.items():
+                      before, after = base[key][metric], head[key][metric]
+                      if any(not math.isfinite(v) or v <= 0 for v in (before, after)):
+                          raise ValueError(f"invalid {metric}: {key}")
+                      regression = after > before * limit
+                      failed |= regression
+                      report.append(f"| {' / '.join(key)} | {metric} | {before:.3f} | "
+                                    f"{after:.3f} | {(after / before - 1) * 100:+.2f}% | "
+                                    f"{'FAIL' if regression else 'PASS'} |")
+              return failed, "\n".join(report) + "\n"
+
+          def self_test():
+              base = {("parse", "fixture"): dict(time_ns=100, peak_bytes=100, input_bytes=10)}
+              def changed(**values):
+                  return {key: dict(row, **values) for key, row in base.items()}
+              assert not compare(base, base)[0]
+              assert not compare(base, changed(time_ns=120, peak_bytes=110))[0]
+              assert not compare(base, changed(time_ns=50, peak_bytes=50))[0]
+              assert compare(base, changed(time_ns=121))[0]
+              assert compare(base, changed(peak_bytes=111))[0]
+              for invalid in ({}, changed(input_bytes=11), changed(time_ns=0),
+                              changed(time_ns=float("nan")), changed(peak_bytes=-1),
+                              changed(peak_bytes=float("inf"))):
+                  try:
+                      compare(base, invalid)
+                  except ValueError:
+                      pass
+                  else:
+                      raise AssertionError(f"accepted invalid measurements: {invalid}")
+              with tempfile.TemporaryDirectory() as directory:
+                  root = Path(directory)
+                  timing = root / "target/criterion/metafile/parse/fixture/new"
+                  timing.mkdir(parents=True)
+                  (timing / "benchmark.json").write_text(json.dumps(
+                      dict(function_id="parse", value_str="fixture")))
+                  (timing / "estimates.json").write_text(json.dumps(
+                      dict(median=dict(point_estimate=100))))
+                  allocation = dict(operation="parse", fixture="fixture",
+                                    peak_bytes=100, input_bytes=10)
+                  (root / "alloc.json").write_text(json.dumps([allocation]))
+                  assert read(root) == base
+                  for invalid in ([], [allocation, allocation],
+                                  [dict(allocation, fixture="other")]):
+                      (root / "alloc.json").write_text(json.dumps(invalid))
+                      try:
+                          read(root)
+                      except ValueError:
+                          pass
+                      else:
+                          raise AssertionError("accepted mismatched allocation rows")
+              print("Gate self-tests passed")
+
+          if __name__ == "__main__":
+              self_test()
+              root = Path(sys.argv[1])
+              failed, report = compare(read(root / "base"), read(root / "head"))
+              print(report)
+              with (root / "comparison.md").open("a") as output:
+                  output.write(report)
+              sys.exit(1 if failed else 0)
+          PY
+          python3 "$RUNNER_TEMP/compare.py" results
+      - name: Publish comparison in job summary
+        if: always()
+        run: |
+          if test -f results/comparison.md; then
+            cat results/comparison.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: benchmark-comparison
+          path: |
+            results/comparison.md
+            results/*/alloc.json
+            results/*/target/criterion/**/new/*.json
