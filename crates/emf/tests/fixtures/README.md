@@ -112,9 +112,5 @@ Rust deliberately preserves the input checksum. The parity test checks that
 these are the **only** differing bytes; it does not skip this fixture or ignore
 other differences. No Rust writer behavior is changed to normalize input.
 
-Current generation blocker: the three valid synthetic WMFs declare one object
-slot but create both a pen and a brush. Ruby 0.2.1 rejects them with
-`WMF object table capacity exceeded` (offset 56 for placeable files, 34 for the
-standard file). Their goldens cannot be generated until `gen/synthesize.py`
-and its generated fixtures declare the correct capacity. The parity tests
-require those goldens and fail while they are missing.
+The synthetic WMF body creates both a pen and a brush, so its standard WMF
+header declares two object slots.
