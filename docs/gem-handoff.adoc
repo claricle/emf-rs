@@ -1,0 +1,215 @@
+= emf gem native-backend handoff
+:gem-tree: https://github.com/claricle/emf/blob/3a9e0c602846372f26411e6ebd052dbdaaabbc28
+:upstream-tree: https://github.com/claricle/emf-rs/blob/0e2201fbd76eed6a88f2f1c9f89feceba989f5e9
+
+== Current state and ABI contract
+
+The gem embeds its own Rust workspace in `emf/emf-rs/`. Its snapshot ABI
+differs from the record ABI in `claricle/emf-rs`. Maintaining both trees
+means keeping two parsers in parity.
+
+The migration target is one engine. The standalone `emf-rs` must implement
+the gem's existing ABI 1 before the gem can switch to it. The gem's binding
+stays as it is. The standalone README identifies the gem as its consumer
+and `emf-ffi` as the C surface for the binding.
+
+The fixed contract includes `emf_abi_version()` returning 1, the functions
+and layouts in `include/emf.h`, and the snapshot v2, WMFS v1 and EPSN v1
+formats. The reference C client is `tests/abi.c`. The gem's platform delivery
+plan packages this contract with `--abi-version 1`.
+
+* Inventory input is the https://github.com/claricle/emf/blob/ccba0d1253b01f6bd0bc238d2ec32d52f10e837e/docs/native-tree-comparison.md[#105 native tree comparison].
+  It compared gem revision `3a9e0c602846372f26411e6ebd052dbdaaabbc28`
+  with upstream `8eba132f972f5ce871fdca9ecd76e8ba9c281183`.
+  The upstream FFI files are identical at `0e2201fbd76eed6a88f2f1c9f89feceba989f5e9`.
+* Gem contract at `3a9e0c6` is defined by
+  {gem-tree}/TODO.plan/04-c-abi.md#L13-L33[ABI plan],
+  {gem-tree}/emf-rs/crates/emf-ffi/include/emf.h[public header],
+  {gem-tree}/emf-rs/crates/emf-ffi/tests/abi.c[C client] and
+  {gem-tree}/TODO.plan/08-platform-delivery.md#L70[delivery plan].
+  Loader and packaging details below use `lib/emf/native/loader.rb`,
+  `library_path.rb`, `wmf_loading.rb`, `lib/emf/backend.rb` and
+  `.github/workflows/release.yml` from the same gem revision.
+* Standalone sources at `0e2201f` are
+  {upstream-tree}/README.adoc#L4[README],
+  {upstream-tree}/crates/emf-ffi/src/ffi.rs[exports] and
+  {upstream-tree}/.github/workflows/release.yml[release workflow].
+
+== Release artifacts and gem installation layout
+
+For a tag `v<VERSION>`, this repository strips the leading `v` and publishes
+the following archives. Each archive contains a same-named directory (without
+the archive suffix), the libraries, `LICENSE.txt` and `README.adoc`.
+The workflow also uploads CI artifacts named `native-<target>`.
+
+[cols="2,2,4,2",options="header"]
+|===
+|Rust target |Gem platform |Release archive |Dynamic library
+|x86_64-unknown-linux-gnu |x86_64-linux-gnu
+|emf-rs-<VERSION>-x86_64-unknown-linux-gnu.tar.gz |libemf_ffi.so
+|aarch64-unknown-linux-gnu |aarch64-linux-gnu
+|emf-rs-<VERSION>-aarch64-unknown-linux-gnu.tar.gz |libemf_ffi.so
+|aarch64-apple-darwin |arm64-darwin
+|emf-rs-<VERSION>-aarch64-apple-darwin.tar.gz |libemf_ffi.dylib
+|x86_64-apple-darwin |x86_64-darwin
+|emf-rs-<VERSION>-x86_64-apple-darwin.tar.gz |libemf_ffi.dylib
+|x86_64-pc-windows-msvc |x64-mingw-ucrt (gem's Windows platform)
+|emf-rs-<VERSION>-x86_64-pc-windows-msvc.zip |emf_ffi.dll
+|===
+
+The Windows row identifies the two projects' targets, not verified MSVC/UCRT
+interoperability. That pairing needs qualification before packaging.
+The gem also builds `x86_64-linux-musl` and `aarch64-linux-musl`; this
+repository's release workflow currently has no corresponding artifacts.
+Static libraries (`libemf_ffi.a` on Unix, `emf_ffi.lib` on Windows) are also
+built and packaged, but the gem's Fiddle loader needs the dynamic library.
+
+The gem expects `lib/emf/native/platforms.json` and a library at
+`lib/emf/native/<platform>/<library>`. Despite its plural name, the manifest
+is one JSON object for the installed platform, not an array or target map.
+This repository's release workflow does not generate that manifest.
+
+The required fields look like this (replace the digest placeholder with the
+actual SHA-256 of the extracted dynamic library, not of the archive):
+
+[source,json]
+----
+{
+  "platform": "arm64-darwin",
+  "library": "libemf_ffi.dylib",
+  "abi_version": 1,
+  "sha256": "<64 lowercase hexadecimal characters>"
+}
+----
+
+`LibraryPath` checks that:
+
+* `platform` and `library` are single path components matching
+  `\A[a-zA-Z0-9_][a-zA-Z0-9_.-]*\z`.
+* RubyGems matches the manifest platform against `Gem::Platform.local`.
+* `abi_version` is the integer `1`, and `sha256` is exactly 64 lowercase hex digits.
+* The library's resolved real path stays inside the native installation
+  directory, and its SHA-256 equals the manifest value.
+
+Writing `abi_version: 1` cannot supply the missing ABI: the loader separately
+calls `emf_abi_version()` and requires it to return `1`.
+
+== Environment controls
+
+`EMF_NATIVE_LIBRARY` selects a library path directly, bypassing manifest,
+platform and digest checks. An unset value enables bundled lookup; an empty
+value is still an override. It does not bypass symbol resolution, the ABI
+version check or the loader's requirement for a 64-bit process.
+With RubyGems disabled, bundled platform matching is unavailable; use an
+explicit library path.
+
+`EMF_BACKEND` accepts these exact values:
+
+* `auto` (default): try the native backend, falling back to Ruby on
+  `Emf::Native::Unavailable`.
+* `ruby`: select the Ruby backend.
+* `native`: require the native backend and propagate unavailability.
+
+Other values raise `ArgumentError`. Use `EMF_BACKEND=native` for integration
+checks so automatic fallback cannot disguise an incompatible library.
+
+== ABI-1 function gaps
+
+Status describes this repository's exports: `present` means the symbol and
+calling shape exist, `different` means a same-name export has an incompatible
+contract, and `missing` means no export with that name exists. A related
+function is not a drop-in substitute. Document handles belong to the library
+that created them and must never be exchanged between implementations.
+
+The table starts with the symbols resolved directly by `loader.rb`,
+including optional lookups.
+
+[cols="2,2,1,4",options="header"]
+|===
+|Gem symbol |Gem expectation |Status |This repository's emf-ffi
+|`emf_abi_version` |Required; no arguments, integer 1 |missing
+|`emf_rs_version` returns a static C string (`0.1.0`), not an ABI integer.
+|`emf_parse` |Required; data, uint64 length, limits, document-out, error-out; integer status |different
+|Takes only data and `usize` length; returns a document pointer or null. No options or error-out parameter.
+|`emf_document_snapshot` |Required; document, buffer-out, error-out; integer status |missing
+|No snapshot encoder. `emf_serialize` emits metafile bytes, not the gem's snapshot schema.
+|`emf_record_bytes` |Required; document, uint64 index, buffer-out, error-out; integer status |missing
+|`emf_record_payload` copies only bytes after framing into caller memory and returns the required length.
+|`emf_buffer_view` |Required; buffer, data-out, length-out; integer status |missing
+|Payload and serialization use caller-owned output buffers, not opaque buffer handles.
+|`emf_error_view` |Required; error handle, info structure; integer status |missing
+|`emf_last_error_message` returns a thread-local C string, without a structured error handle.
+|`emf_document_free` |Required; document pointer; void |present
+|Releases this library's document handle; null is a no-op.
+|`emf_buffer_free` |Required; buffer pointer; void |missing
+|No owned buffer handle API.
+|`emf_error_free` |Required; error pointer; void |missing
+|No owned error handle API.
+|`emf_error_resource_view` |Optional; error, resource info; integer status |missing
+|No structured resource-limit detail API. The gem falls back to its older status/message behavior.
+|`emf_document_snapshot_v3` |Optional; document, buffer-out, error-out; integer status |missing
+|The gem falls back to `emf_document_snapshot` (schema 2), which is also missing here.
+|===
+
+The `WmfLoading` mixin additionally resolves these symbols on first WMF use:
+
+[cols="2,1,4",options="header"]
+|===
+|Gem symbol |Status |This repository's emf-ffi
+|`emf_wmf_parse` |missing |`emf_parse` handles WMF but has the incompatible pointer-returning contract above.
+|`emf_wmf_document_snapshot` |missing |No WMF snapshot encoder.
+|`emf_wmf_rejection` |missing |No WMFR rejection-evidence buffer API.
+|`emf_wmf_document_free` |missing |Only the generic `emf_document_free` exists.
+|===
+
+The rest of the header declares the following functions.
+
+[cols="2,1,4",options="header"]
+|===
+|Gem symbol |Status |This repository's emf-ffi
+|`emf_detect` |missing |No standalone format detection export.
+|`emf_document_info` |missing |Kind and record count have separate scalar exports. There is no ABI-1 document info structure.
+|`emf_record_batch` |missing |Record type and size are available one index at a time. There is no descriptor batch.
+|`emf_serialize` |different |The gem expects a status plus owned buffer and error outputs. Upstream copies into a caller buffer and returns the required length.
+|`emf_document_emf_plus_snapshot_v1` |missing |No EPSN encoder or equivalent entry point with options and limits.
+|`emf_wmf_document_info` |missing |No dedicated WMF info export.
+|`emf_wmf_record_batch` |missing |No WMF descriptor batch.
+|`emf_wmf_record_bytes` |missing |The generic payload copy excludes record framing.
+|`emf_wmf_replace_record` |missing |No WMF edit export.
+|`emf_wmf_record_view` |missing |No WMFV v1 typed view buffer.
+|`emf_wmf_embedded_emf` |missing |No WMFE v1 embedded-EMF list buffer.
+|`emf_wmf_serialize` |missing |The generic serializer has the caller-buffer contract above.
+|===
+
+== Snapshot format and ABI test gaps
+
+[cols="2,2,1,3",options="header"]
+|===
+|Gem contract |Gem source |Status |This repository's emf-ffi
+|Snapshot v2 |{gem-tree}/emf-rs/crates/emf-ffi/snapshot-v2.md[schema] |missing |No outer EMF snapshot encoder.
+|WMFS v1 |{gem-tree}/emf-rs/crates/emf-ffi/wmf-snapshot-v1.md[schema] |missing |No WMF snapshot encoder.
+|EPSN v1 |{gem-tree}/emf-rs/crates/emf-ffi/emf-plus-snapshot-v1.md[schema] |missing |No nested EMF+ snapshot encoder.
+|Snapshot v3 (optional loader lookup) |{gem-tree}/emf-rs/crates/emf-ffi/snapshot-v3.md[schema] |missing |No v3 outer EMF snapshot encoder.
+|Public C header |gem `include/emf.h` |missing |No ABI-1 header.
+|Standalone C client |gem `tests/abi.c` |missing |{upstream-tree}/crates/emf-ffi/tests/c_abi.rs[Rust ABI tests] exercise the upstream record ABI.
+|===
+
+Other exports here are `emf_document_kind`, `emf_record_count`,
+`emf_record_type`, `emf_record_size`, `emf_record_payload`, `emf_serialize`,
+`emf_rs_version` and `emf_last_error_message`. The base gem loader does not
+resolve them. Payload/serialization calls accept an output pointer and capacity,
+copy up to that capacity, and return the full required length. Error messages
+must be copied before the next library call on that thread.
+
+== Lineage of the engine delivered to the gem
+
+Delivery waits for the #105 lineage choice. Either outcome uses the same
+ABI-1 contract and a single upstream engine.
+
+* Released artifacts. The gem packages compatible per-platform libraries
+  from a versioned `claricle/emf-rs` release.
+* Pinned mirror. The gem builds from an exact upstream revision mirrored in
+  its tree, with a documented upstream-to-gem sync direction.
+
+Any proposed ABI-1 change, including a changed struct or an ABI version 2,
+needs its own card.
