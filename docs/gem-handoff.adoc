@@ -1,0 +1,169 @@
+= emf gem native-backend handoff
+
+== Scope and source revisions
+
+This is an integration inventory, not a compatible native-backend release.
+The `emf` gem embeds its own Rust workspace in `emf/emf-rs/`.
+Its ABI differs from this repository's `emf-ffi`; matching library filenames
+or crate names do not make the libraries interchangeable.
+No ABI or gem implementation changes are included here.
+
+Sources inspected:
+
+* `claricle/emf-rs` revision `0e2201fbd76eed6a88f2f1c9f89feceba989f5e9`:
+  `.github/workflows/release.yml`, `crates/emf-ffi/Cargo.toml` and
+  `crates/emf-ffi/src/ffi.rs`.
+* Gem checkout revision `e96875b0ef13c452d83667a06fd36009016f9f7d`:
+  `lib/emf/native/loader.rb`, `library_path.rb`, `wmf_loading.rb`,
+  `resource_failure.rb`, `lib/emf/backend.rb` and `.github/workflows/release.yml`.
+
+== Release artifacts and gem installation layout
+
+For a tag `v<VERSION>`, this repository strips the leading `v` and publishes
+the following archives. Each archive contains a same-named directory (without
+the archive suffix), the libraries, `LICENSE.txt` and `README.adoc`.
+The workflow also uploads CI artifacts named `native-<target>`.
+
+[cols="2,2,4,2",options="header"]
+|===
+|Rust target |Gem platform |Release archive |Dynamic library
+|x86_64-unknown-linux-gnu |x86_64-linux-gnu
+|emf-rs-<VERSION>-x86_64-unknown-linux-gnu.tar.gz |libemf_ffi.so
+|aarch64-unknown-linux-gnu |aarch64-linux-gnu
+|emf-rs-<VERSION>-aarch64-unknown-linux-gnu.tar.gz |libemf_ffi.so
+|aarch64-apple-darwin |arm64-darwin
+|emf-rs-<VERSION>-aarch64-apple-darwin.tar.gz |libemf_ffi.dylib
+|x86_64-apple-darwin |x86_64-darwin
+|emf-rs-<VERSION>-x86_64-apple-darwin.tar.gz |libemf_ffi.dylib
+|x86_64-pc-windows-msvc |x64-mingw-ucrt (gem's Windows platform)
+|emf-rs-<VERSION>-x86_64-pc-windows-msvc.zip |emf_ffi.dll
+|===
+
+The Windows row identifies the two projects' targets, not verified MSVC/UCRT
+interoperability. That pairing needs qualification before packaging.
+The gem also builds `x86_64-linux-musl` and `aarch64-linux-musl`; this
+repository's release workflow currently has no corresponding artifacts.
+Static libraries (`libemf_ffi.a` on Unix, `emf_ffi.lib` on Windows) are also
+built and packaged, but the gem's Fiddle loader needs the dynamic library.
+
+The gem expects `lib/emf/native/platforms.json` and a library at
+`lib/emf/native/<platform>/<library>`. Despite its plural name, the manifest
+is one JSON object for the installed platform, not an array or target map.
+This repository's release workflow does not generate that manifest.
+
+The required fields look like this (replace the digest placeholder with the
+actual SHA-256 of the extracted dynamic library, not of the archive):
+
+[source,json]
+----
+{
+  "platform": "arm64-darwin",
+  "library": "libemf_ffi.dylib",
+  "abi_version": 1,
+  "sha256": "<64 lowercase hexadecimal characters>"
+}
+----
+
+`LibraryPath` checks that:
+
+* `platform` and `library` are single path components matching
+  `\A[a-zA-Z0-9_][a-zA-Z0-9_.-]*\z`.
+* RubyGems matches the manifest platform against `Gem::Platform.local`.
+* `abi_version` is the integer `1`, and `sha256` is exactly 64 lowercase hex digits.
+* The library's resolved real path stays inside the native installation
+  directory, and its SHA-256 equals the manifest value.
+
+Writing `abi_version: 1` cannot supply the missing ABI: the loader separately
+calls `emf_abi_version()` and requires it to return `1`.
+
+== Environment controls
+
+`EMF_NATIVE_LIBRARY` selects a library path directly, bypassing manifest,
+platform and digest checks. An unset value enables bundled lookup; an empty
+value is still an override. It does not bypass symbol resolution, the ABI
+version check or the loader's requirement for a 64-bit process.
+With RubyGems disabled, bundled platform matching is unavailable; use an
+explicit library path.
+
+`EMF_BACKEND` accepts these exact values:
+
+* `auto` (default): try the native backend, falling back to Ruby on
+  `Emf::Native::Unavailable`.
+* `ruby`: select the Ruby backend.
+* `native`: require the native backend and propagate unavailability.
+
+Other values raise `ArgumentError`. Use `EMF_BACKEND=native` for integration
+checks so automatic fallback cannot disguise an incompatible library.
+
+== Symbol compatibility
+
+Status describes this repository's exports: `present` means the symbol and
+calling shape exist, `different` means a same-name export has an incompatible
+contract, and `missing` means no export with that name exists. A related
+function is not a drop-in substitute. Document handles belong to the library
+that created them and must never be exchanged between implementations.
+
+The following table covers every symbol resolved directly by `loader.rb`,
+including optional lookups.
+
+[cols="2,2,1,4",options="header"]
+|===
+|Gem symbol |Gem expectation |Status |This repository's emf-ffi
+|`emf_abi_version` |Required; no arguments, integer 1 |missing
+|`emf_rs_version` returns a static C string (`0.1.0`), not an ABI integer.
+|`emf_parse` |Required; data, uint64 length, options, document-out, error-out; integer status |different
+|Takes only data and `usize` length; returns a document pointer or null. No options or error-out parameter.
+|`emf_document_snapshot` |Required; document, buffer-out, error-out; integer status |missing
+|No snapshot encoder. `emf_serialize` emits metafile bytes, not the gem's snapshot schema.
+|`emf_record_bytes` |Required; document, uint64 index, buffer-out, error-out; integer status |missing
+|`emf_record_payload` copies only bytes after framing into caller memory and returns the required length.
+|`emf_buffer_view` |Required; buffer, data-out, length-out; integer status |missing
+|Payload and serialization use caller-owned output buffers, not opaque buffer handles.
+|`emf_error_view` |Required; error handle, info structure; integer status |missing
+|`emf_last_error_message` returns a thread-local C string, without a structured error handle.
+|`emf_document_free` |Required; document pointer; void |present
+|Releases this library's document handle; null is a no-op.
+|`emf_buffer_free` |Required; buffer pointer; void |missing
+|No owned buffer handle API.
+|`emf_error_free` |Required; error pointer; void |missing
+|No owned error handle API.
+|`emf_error_resource_view` |Optional; error, resource info; integer status |missing
+|No structured resource-limit detail API. The gem falls back to its older status/message behavior.
+|`emf_document_snapshot_v3` |Optional; document, buffer-out, error-out; integer status |missing
+|The gem falls back to `emf_document_snapshot` (schema 2), which is also missing here.
+|===
+
+The `WmfLoading` mixin additionally resolves these symbols on first WMF use:
+
+[cols="2,1,4",options="header"]
+|===
+|Gem symbol |Status |This repository's emf-ffi
+|`emf_wmf_parse` |missing |`emf_parse` handles WMF but has the incompatible pointer-returning contract above.
+|`emf_wmf_document_snapshot` |missing |No WMF snapshot encoder.
+|`emf_wmf_rejection` |missing |No WMFR rejection-evidence buffer API.
+|`emf_wmf_document_free` |missing |Only the generic `emf_document_free` exists.
+|===
+
+Other exports here are `emf_document_kind`, `emf_record_count`,
+`emf_record_type`, `emf_record_size`, `emf_record_payload`, `emf_serialize`,
+`emf_rs_version` and `emf_last_error_message`. The base gem loader does not
+resolve them. Payload/serialization calls accept an output pointer and capacity,
+copy up to that capacity, and return the full required length. Error messages
+must be copied before the next library call on that thread.
+
+== Migration path: maintainer decision required (question 1)
+
+No answer to question 1 was supplied with this card; neither
+`.agent/context.md` nor `.agent/answers.md` exists in this worktree.
+The migration path is therefore pending, not selected by this document.
+The maintainer must choose between bringing the gem's ABI-1 contract into
+this repository (including snapshots, ownership and error semantics), adapting
+the gem to this repository's ABI with equivalent Ruby model behavior, or
+retaining the gem's separate native implementation for now.
+
+After that decision, the implementation handoff must identify the canonical
+core and how the gem's embedded copy is replaced or kept synchronized;
+implement and test the selected contract; qualify each packaged platform;
+and generate the manifest from the actual compatible library. A filename
+rename, manifest edit or version-symbol alias alone cannot bridge these ABIs.
+Those implementation changes belong to follow-up work, not this documentation card.
