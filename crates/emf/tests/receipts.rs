@@ -34,6 +34,20 @@ fn receipt() -> Json {
 }
 
 #[test]
+fn a_small_wmf_corpus_produces_a_receipt() {
+    // Keep an end-to-end receipt check small enough for Miri.
+    let text = receipts::document(&corpus_dir().join("wmf/valid"), &fuzz_target_dir())
+        .expect("measure the valid WMF fixtures")
+        .to_string();
+    let report = parse(&text).expect("the receipt is valid JSON");
+
+    assert_eq!(count(&report, "corpus", "files"), 2);
+    assert_eq!(count(&report, "corpus", "parsed_ok"), 2);
+    assert_eq!(count(&report, "corpus", "round_trip_byte_identical"), 2);
+}
+
+#[test]
+#[cfg_attr(miri, ignore = "measures the full fixture corpus")]
 fn the_receipt_is_valid_json() {
     // A document that parses only up to a point is not JSON, so the parser is
     // required to consume all of it.
@@ -48,6 +62,7 @@ fn the_receipt_is_valid_json() {
 }
 
 #[test]
+#[cfg_attr(miri, ignore = "measures the full fixture corpus")]
 fn the_receipt_is_deterministic() {
     // Two measurements of the same code and corpus produce the same bytes, so
     // an artifact can be compared with the one built before it.
@@ -61,6 +76,7 @@ fn the_receipt_is_deterministic() {
 }
 
 #[test]
+#[cfg_attr(miri, ignore = "measures the full fixture corpus")]
 fn the_receipt_declares_the_schema_it_is_written_for() {
     let receipt = receipt();
     assert_eq!(
@@ -76,6 +92,7 @@ fn the_receipt_declares_the_schema_it_is_written_for() {
 }
 
 #[test]
+#[cfg_attr(miri, ignore = "measures the full fixture corpus")]
 fn the_coverage_counts_equal_what_the_registries_report() {
     let receipt = receipt();
 
@@ -140,6 +157,7 @@ fn the_coverage_counts_equal_what_the_registries_report() {
 }
 
 #[test]
+#[cfg_attr(miri, ignore = "measures the full fixture corpus")]
 fn the_coverage_matrix_is_ordered_and_complete() {
     let receipt = receipt();
     for vocabulary in ["emf", "wmf", "emfplus"] {
@@ -184,6 +202,7 @@ fn the_coverage_matrix_is_ordered_and_complete() {
 }
 
 #[test]
+#[cfg_attr(miri, ignore = "measures the full fixture corpus")]
 fn the_corpus_counts_add_up() {
     let receipt = receipt();
     let files = count(&receipt, "corpus", "files");
@@ -262,6 +281,7 @@ fn the_corpus_counts_add_up() {
 }
 
 #[test]
+#[cfg_attr(miri, ignore = "measures the full fixture corpus")]
 fn the_record_totals_equal_the_matrix() {
     let receipt = receipt();
     for vocabulary in ["emf", "wmf", "emfplus"] {
@@ -290,6 +310,7 @@ fn the_record_totals_equal_the_matrix() {
 }
 
 #[test]
+#[cfg_attr(miri, ignore = "measures the full fixture corpus")]
 fn the_fuzz_section_is_the_target_inventory() {
     let receipt = receipt();
     let Some(Array(targets)) = get(&receipt, &["fuzz", "targets"]) else {
