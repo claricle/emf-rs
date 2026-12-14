@@ -175,23 +175,15 @@ fn the_corpus_decodes_into_typed_records() {
         seen.len()
     );
 
-    // Every record type the corpus holds often must be typed: only record types
-    // the model has no layout for may stay generic.
-    let untyped: Vec<(u32, usize)> = generic
-        .into_iter()
-        .filter(|(record_type, count)| {
-            !matches!(
-                record_type,
-                // Text, escape, OpenGL, colour-space and mask-transfer records
-                // the model does not decode yet.
-                23 | 41..=44 | 75 | 78 | 79 | 80 | 81 | 82 | 83 | 84 | 92 | 96
-                    | 97 | 99..=114 | 116..=122
-            ) || *count == 0
-        })
-        .collect();
+    // Every record type the model has a layout for must decode: a record that
+    // stays generic here is a decoder that no longer matches its record type.
+    // (A record whose payload is truncated below its layout is the one case
+    // that may stay generic, and only the deliberately corrupt fixtures hold
+    // one; they are covered by `the_receipt_...` in receipts.rs.)
+    let untyped: Vec<(u32, usize)> = generic.into_iter().collect();
     assert!(
         untyped.is_empty(),
-        "record types that should be typed but stayed generic: {untyped:?}"
+        "record types that have a layout but stayed generic: {untyped:?}"
     );
 
     // Each real WMF fixture carries one deliberately undefined function code,
