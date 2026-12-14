@@ -72,6 +72,165 @@ pub const FLAG_OBJECT_ID: u16 = 0x00FF;
 /// Graphics signature an `EmfPlusHeader` version field must carry.
 pub const GRAPHICS_SIGNATURE: u32 = 0x0DBC01;
 
+/// The body an EMF+ record type decodes to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EmfPlusBodyKind {
+    /// An `EmfPlusHeader` record body.
+    Header,
+    /// An `EmfPlusGetDC` record, which has no body.
+    GetDc,
+    /// An `EmfPlusEndOfFile` record, which has no body.
+    EndOfFile,
+    /// A point-array drawing record body.
+    Points,
+    /// A rectangle-array drawing record body.
+    Rects,
+    /// An `EmfPlusDrawCurve` record body.
+    Curve,
+    /// An ellipse record body, drawn or filled.
+    Ellipse,
+    /// An arc or pie record body, drawn or filled.
+    Arc,
+    /// A record type the model frames and names but does not decode.
+    Undecoded,
+}
+
+/// One EMF+ record type the model knows by name, and the body it decodes to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EmfPlusRecordType {
+    /// The record type code as it appears on the wire.
+    pub code: u16,
+    /// The record type name as spelled in MS-EMFPLUS.
+    pub name: &'static str,
+    /// The body the model decodes the record's data into.
+    pub body: EmfPlusBodyKind,
+}
+
+/// Every EMF+ record type the model knows by name, in ascending type-code
+/// order.
+///
+/// The table is the single description of what the stream decodes:
+/// [`EmfPlusRecord::record_type_name`] and [`EmfPlusRecord::body`] both read it,
+/// so a record type cannot be named here and forgotten in the decoder, or the
+/// other way round.
+pub const RECORD_TYPES: &[EmfPlusRecordType] = &[
+    EmfPlusRecordType {
+        code: EMF_PLUS_HEADER,
+        name: "EmfPlusHeader",
+        body: EmfPlusBodyKind::Header,
+    },
+    EmfPlusRecordType {
+        code: EMF_PLUS_END_OF_FILE,
+        name: "EmfPlusEndOfFile",
+        body: EmfPlusBodyKind::EndOfFile,
+    },
+    EmfPlusRecordType {
+        code: EMF_PLUS_COMMENT,
+        name: "EmfPlusComment",
+        body: EmfPlusBodyKind::Undecoded,
+    },
+    EmfPlusRecordType {
+        code: EMF_PLUS_GET_DC,
+        name: "EmfPlusGetDC",
+        body: EmfPlusBodyKind::GetDc,
+    },
+    EmfPlusRecordType {
+        code: EMF_PLUS_OBJECT,
+        name: "EmfPlusObject",
+        body: EmfPlusBodyKind::Undecoded,
+    },
+    EmfPlusRecordType {
+        code: EMF_PLUS_CLEAR,
+        name: "EmfPlusClear",
+        body: EmfPlusBodyKind::Undecoded,
+    },
+    EmfPlusRecordType {
+        code: EMF_PLUS_FILL_RECTS,
+        name: "EmfPlusFillRects",
+        body: EmfPlusBodyKind::Rects,
+    },
+    EmfPlusRecordType {
+        code: EMF_PLUS_DRAW_RECTS,
+        name: "EmfPlusDrawRects",
+        body: EmfPlusBodyKind::Rects,
+    },
+    EmfPlusRecordType {
+        code: EMF_PLUS_FILL_POLYGON,
+        name: "EmfPlusFillPolygon",
+        body: EmfPlusBodyKind::Points,
+    },
+    EmfPlusRecordType {
+        code: EMF_PLUS_DRAW_LINES,
+        name: "EmfPlusDrawLines",
+        body: EmfPlusBodyKind::Points,
+    },
+    EmfPlusRecordType {
+        code: EMF_PLUS_FILL_ELLIPSE,
+        name: "EmfPlusFillEllipse",
+        body: EmfPlusBodyKind::Ellipse,
+    },
+    EmfPlusRecordType {
+        code: EMF_PLUS_DRAW_ELLIPSE,
+        name: "EmfPlusDrawEllipse",
+        body: EmfPlusBodyKind::Ellipse,
+    },
+    EmfPlusRecordType {
+        code: EMF_PLUS_FILL_PIE,
+        name: "EmfPlusFillPie",
+        body: EmfPlusBodyKind::Arc,
+    },
+    EmfPlusRecordType {
+        code: EMF_PLUS_DRAW_PIE,
+        name: "EmfPlusDrawPie",
+        body: EmfPlusBodyKind::Arc,
+    },
+    EmfPlusRecordType {
+        code: EMF_PLUS_DRAW_ARC,
+        name: "EmfPlusDrawArc",
+        body: EmfPlusBodyKind::Arc,
+    },
+    EmfPlusRecordType {
+        code: EMF_PLUS_FILL_PATH,
+        name: "EmfPlusFillPath",
+        body: EmfPlusBodyKind::Undecoded,
+    },
+    EmfPlusRecordType {
+        code: EMF_PLUS_DRAW_PATH,
+        name: "EmfPlusDrawPath",
+        body: EmfPlusBodyKind::Undecoded,
+    },
+    EmfPlusRecordType {
+        code: EMF_PLUS_FILL_CLOSED_CURVE,
+        name: "EmfPlusFillClosedCurve",
+        body: EmfPlusBodyKind::Points,
+    },
+    EmfPlusRecordType {
+        code: EMF_PLUS_DRAW_CLOSED_CURVE,
+        name: "EmfPlusDrawClosedCurve",
+        body: EmfPlusBodyKind::Points,
+    },
+    EmfPlusRecordType {
+        code: EMF_PLUS_DRAW_CURVE,
+        name: "EmfPlusDrawCurve",
+        body: EmfPlusBodyKind::Curve,
+    },
+    EmfPlusRecordType {
+        code: EMF_PLUS_DRAW_BEZIERS,
+        name: "EmfPlusDrawBeziers",
+        body: EmfPlusBodyKind::Points,
+    },
+];
+
+impl EmfPlusRecordType {
+    /// The record type with the given code, when the model knows it.
+    pub fn with_code(code: u16) -> Option<Self> {
+        RECORD_TYPES
+            .iter()
+            .copied()
+            .find(|record_type| record_type.code == code)
+    }
+}
+
 /// The `EmfPlusHeader` record body.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct EmfPlusHeader {
@@ -127,31 +286,11 @@ impl EmfPlusRecord {
     }
 
     /// Record type name as spelled in MS-EMFPLUS.
+    ///
+    /// A record type [`RECORD_TYPES`] does not name is reported as
+    /// `EmfPlusUnknown`.
     pub fn record_type_name(&self) -> &'static str {
-        match self.record_type {
-            EMF_PLUS_HEADER => "EmfPlusHeader",
-            EMF_PLUS_END_OF_FILE => "EmfPlusEndOfFile",
-            EMF_PLUS_COMMENT => "EmfPlusComment",
-            EMF_PLUS_GET_DC => "EmfPlusGetDC",
-            EMF_PLUS_OBJECT => "EmfPlusObject",
-            EMF_PLUS_CLEAR => "EmfPlusClear",
-            EMF_PLUS_FILL_RECTS => "EmfPlusFillRects",
-            EMF_PLUS_DRAW_RECTS => "EmfPlusDrawRects",
-            EMF_PLUS_FILL_POLYGON => "EmfPlusFillPolygon",
-            EMF_PLUS_DRAW_LINES => "EmfPlusDrawLines",
-            EMF_PLUS_FILL_ELLIPSE => "EmfPlusFillEllipse",
-            EMF_PLUS_DRAW_ELLIPSE => "EmfPlusDrawEllipse",
-            EMF_PLUS_FILL_PIE => "EmfPlusFillPie",
-            EMF_PLUS_DRAW_PIE => "EmfPlusDrawPie",
-            EMF_PLUS_DRAW_ARC => "EmfPlusDrawArc",
-            EMF_PLUS_FILL_PATH => "EmfPlusFillPath",
-            EMF_PLUS_DRAW_PATH => "EmfPlusDrawPath",
-            EMF_PLUS_FILL_CLOSED_CURVE => "EmfPlusFillClosedCurve",
-            EMF_PLUS_DRAW_CLOSED_CURVE => "EmfPlusDrawClosedCurve",
-            EMF_PLUS_DRAW_CURVE => "EmfPlusDrawCurve",
-            EMF_PLUS_DRAW_BEZIERS => "EmfPlusDrawBeziers",
-            _ => "EmfPlusUnknown",
-        }
+        EmfPlusRecordType::with_code(self.record_type).map_or("EmfPlusUnknown", |t| t.name)
     }
 
     /// The record's flags field.
@@ -191,31 +330,24 @@ impl EmfPlusRecord {
 
     /// A typed view of the record's body.
     ///
-    /// Records whose body the model does not decode, and whose frame does not
-    /// leave room for the fields their type calls for, yield
+    /// The body kinds come from [`RECORD_TYPES`]: a record type the table marks
+    /// [`EmfPlusBodyKind::Undecoded`], and a record whose frame does not leave
+    /// room for the fields its type calls for, both yield
     /// [`EmfPlusBody::Unknown`].
     pub fn body(&self) -> EmfPlusBody {
         let mut reader = Reader::new(&self.data);
-        let body = match self.record_type {
-            EMF_PLUS_HEADER => read_header(self, &mut reader).map(EmfPlusBody::Header),
-            EMF_PLUS_GET_DC => Some(EmfPlusBody::GetDc),
-            EMF_PLUS_END_OF_FILE => Some(EmfPlusBody::EndOfFile),
-            EMF_PLUS_FILL_RECTS | EMF_PLUS_DRAW_RECTS => {
-                read_rects(self, &mut reader).map(EmfPlusBody::Rects)
-            }
-            EMF_PLUS_DRAW_LINES
-            | EMF_PLUS_FILL_POLYGON
-            | EMF_PLUS_DRAW_BEZIERS
-            | EMF_PLUS_DRAW_CLOSED_CURVE
-            | EMF_PLUS_FILL_CLOSED_CURVE => read_points(self, &mut reader).map(EmfPlusBody::Points),
-            EMF_PLUS_DRAW_CURVE => read_curve(self, &mut reader).map(EmfPlusBody::Curve),
-            EMF_PLUS_DRAW_ELLIPSE | EMF_PLUS_FILL_ELLIPSE => {
-                read_ellipse(self, &mut reader).map(EmfPlusBody::Ellipse)
-            }
-            EMF_PLUS_DRAW_ARC | EMF_PLUS_DRAW_PIE | EMF_PLUS_FILL_PIE => {
-                read_arc(self, &mut reader).map(EmfPlusBody::Arc)
-            }
-            _ => None,
+        let kind = EmfPlusRecordType::with_code(self.record_type)
+            .map_or(EmfPlusBodyKind::Undecoded, |record_type| record_type.body);
+        let body = match kind {
+            EmfPlusBodyKind::Header => read_header(self, &mut reader).map(EmfPlusBody::Header),
+            EmfPlusBodyKind::GetDc => Some(EmfPlusBody::GetDc),
+            EmfPlusBodyKind::EndOfFile => Some(EmfPlusBody::EndOfFile),
+            EmfPlusBodyKind::Points => read_points(self, &mut reader).map(EmfPlusBody::Points),
+            EmfPlusBodyKind::Rects => read_rects(self, &mut reader).map(EmfPlusBody::Rects),
+            EmfPlusBodyKind::Curve => read_curve(self, &mut reader).map(EmfPlusBody::Curve),
+            EmfPlusBodyKind::Ellipse => read_ellipse(self, &mut reader).map(EmfPlusBody::Ellipse),
+            EmfPlusBodyKind::Arc => read_arc(self, &mut reader).map(EmfPlusBody::Arc),
+            EmfPlusBodyKind::Undecoded => None,
         };
         body.unwrap_or(EmfPlusBody::Unknown)
     }
