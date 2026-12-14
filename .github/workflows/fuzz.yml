@@ -1,6 +1,7 @@
 name: fuzz
 
 on:
+  pull_request:
   schedule:
     - cron: '0 3 * * *'
   workflow_dispatch:
@@ -16,7 +17,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [parse_records]
+        # Roundtrip runs nightly only until the follow-up card lands:
+        # 'Fix round-trip divergences found by the roundtrip fuzz target'.
+        target: ${{ fromJSON(github.event_name == 'schedule' && '["parse_records", "parse_exact", "roundtrip"]' || '["parse_records", "parse_exact"]') }}
     steps:
       - uses: actions/checkout@v6
 
@@ -28,7 +31,11 @@ jobs:
         run: cargo install cargo-fuzz --locked
 
       - name: Run ${{ matrix.target }}
-        run: cargo fuzz run ${{ matrix.target }} -- -max_total_time=600
+        env:
+          FUZZ_SECONDS: ${{ github.event_name == 'pull_request' && '30' || '600' }}
+        run: |
+          sh fuzz/seed.sh
+          cargo fuzz run ${{ matrix.target }} -- -max_total_time="$FUZZ_SECONDS"
 
       - name: Upload crash artifacts
         if: failure()
