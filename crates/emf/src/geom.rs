@@ -724,3 +724,272 @@ impl LogPenWmf {
         self.color.write_to(out)
     }
 }
+/// The twelve colour-adjustment values of the `ColorAdjustment` object of
+/// MS-EMF section 2.2.2.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct ColorAdjustment {
+    /// Size of the object, which the format fixes at `0x0018`.
+    pub size: u16,
+    /// How to prepare the output image, a value of the `ColorAdjustment`
+    /// enumeration.
+    pub values: u16,
+    /// Standard light source, a value of the `Illuminant` enumeration.
+    pub illuminant_index: u16,
+    /// Gamma correction for the red primary.
+    pub red_gamma: u16,
+    /// Gamma correction for the green primary.
+    pub green_gamma: u16,
+    /// Gamma correction for the blue primary.
+    pub blue_gamma: u16,
+    /// Black reference for the source colours.
+    pub reference_black: u16,
+    /// White reference for the source colours.
+    pub reference_white: u16,
+    /// Amount of contrast to apply.
+    pub contrast: i16,
+    /// Amount of brightness to apply.
+    pub brightness: i16,
+    /// Amount of colourfulness to apply.
+    pub colorfulness: i16,
+    /// Amount of red or green tint to apply.
+    pub red_green_tint: i16,
+}
+
+impl ColorAdjustment {
+    /// Size of the wire form, in bytes.
+    pub const SIZE: usize = 24;
+    /// Reads a `ColorAdjustment` field.
+    pub(crate) fn read(reader: &mut Reader<'_>) -> Result<Self, ParseError> {
+        Ok(Self {
+            size: reader.read_u16()?,
+            values: reader.read_u16()?,
+            illuminant_index: reader.read_u16()?,
+            red_gamma: reader.read_u16()?,
+            green_gamma: reader.read_u16()?,
+            blue_gamma: reader.read_u16()?,
+            reference_black: reader.read_u16()?,
+            reference_white: reader.read_u16()?,
+            contrast: reader.read_i16()?,
+            brightness: reader.read_i16()?,
+            colorfulness: reader.read_i16()?,
+            red_green_tint: reader.read_i16()?,
+        })
+    }
+    /// Writes a `ColorAdjustment` field.
+    pub fn write_to<W: Write>(&self, out: &mut W) -> io::Result<()> {
+        out.put_u16(self.size)?;
+        out.put_u16(self.values)?;
+        out.put_u16(self.illuminant_index)?;
+        out.put_u16(self.red_gamma)?;
+        out.put_u16(self.green_gamma)?;
+        out.put_u16(self.blue_gamma)?;
+        out.put_u16(self.reference_black)?;
+        out.put_u16(self.reference_white)?;
+        out.put_i16(self.contrast)?;
+        out.put_i16(self.brightness)?;
+        out.put_i16(self.colorfulness)?;
+        out.put_i16(self.red_green_tint)
+    }
+}
+/// One vertex of an `EMR_GRADIENTFILL`, the `TriVertex` object of MS-EMF
+/// section 2.2.26: a position and a four-channel colour.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct TriVertex {
+    /// Horizontal position, in logical units.
+    pub x: i32,
+    /// Vertical position, in logical units.
+    pub y: i32,
+    /// Red channel.
+    pub red: u16,
+    /// Green channel.
+    pub green: u16,
+    /// Blue channel.
+    pub blue: u16,
+    /// Alpha transparency channel.
+    pub alpha: u16,
+}
+
+impl TriVertex {
+    /// Size of the wire form, in bytes.
+    pub const SIZE: usize = 16;
+    /// Reads a `TriVertex` field.
+    pub(crate) fn read(reader: &mut Reader<'_>) -> Result<Self, ParseError> {
+        Ok(Self {
+            x: reader.read_i32()?,
+            y: reader.read_i32()?,
+            red: reader.read_u16()?,
+            green: reader.read_u16()?,
+            blue: reader.read_u16()?,
+            alpha: reader.read_u16()?,
+        })
+    }
+    /// Writes a `TriVertex` field.
+    pub fn write_to<W: Write>(&self, out: &mut W) -> io::Result<()> {
+        out.put_i32(self.x)?;
+        out.put_i32(self.y)?;
+        out.put_u16(self.red)?;
+        out.put_u16(self.green)?;
+        out.put_u16(self.blue)?;
+        out.put_u16(self.alpha)
+    }
+}
+/// The `BLENDFUNCTION` object of an `EMR_ALPHABLEND` record, MS-EMF section
+/// 2.3.1.1: four one-byte channels.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct BlendFunction {
+    /// Blend operation code; only `0x00` is defined.
+    pub blend_operation: u8,
+    /// Reserved, which the format requires to be zero.
+    pub blend_flags: u8,
+    /// Alpha transparency applied to the whole source bitmap.
+    pub source_constant_alpha: u8,
+    /// Whether the source pixels carry per-pixel alpha, `0x01` when they do.
+    pub alpha_format: u8,
+}
+
+impl BlendFunction {
+    /// Size of the wire form, in bytes.
+    pub const SIZE: usize = 4;
+    /// Reads a `BLENDFUNCTION` field.
+    pub(crate) fn read(reader: &mut Reader<'_>) -> Result<Self, ParseError> {
+        Ok(Self {
+            blend_operation: reader.read_u8()?,
+            blend_flags: reader.read_u8()?,
+            source_constant_alpha: reader.read_u8()?,
+            alpha_format: reader.read_u8()?,
+        })
+    }
+    /// Writes a `BLENDFUNCTION` field.
+    pub fn write_to<W: Write>(&self, out: &mut W) -> io::Result<()> {
+        out.put_u8(self.blend_operation)?;
+        out.put_u8(self.blend_flags)?;
+        out.put_u8(self.source_constant_alpha)?;
+        out.put_u8(self.alpha_format)
+    }
+}
+/// A font identifier, the `UniversalFontId` object of MS-EMF section 2.2.27.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct UniversalFontId {
+    /// Checksum of the font, whose value also says what kind of font it names.
+    pub checksum: u32,
+    /// Index associated with the font object, whose meaning depends on the
+    /// font type.
+    pub index: u32,
+}
+
+impl UniversalFontId {
+    /// Size of the wire form, in bytes.
+    pub const SIZE: usize = 8;
+    /// Reads a `UniversalFontId` field.
+    pub(crate) fn read(reader: &mut Reader<'_>) -> Result<Self, ParseError> {
+        Ok(Self {
+            checksum: reader.read_u32()?,
+            index: reader.read_u32()?,
+        })
+    }
+    /// Writes a `UniversalFontId` field.
+    pub fn write_to<W: Write>(&self, out: &mut W) -> io::Result<()> {
+        out.put_u32(self.checksum)?;
+        out.put_u32(self.index)
+    }
+}
+/// The fixed part of a logical font, the `LogFont` object of MS-EMF section
+/// 2.2.13.
+///
+/// The `elw` field of `EMR_EXTCREATEFONTINDIRECTW` holds a `LogFontExDv` or a
+/// `LogFontPanose` object, and both open with this object, so the typeface and
+/// the metrics are readable whichever one the record carries.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct LogFont {
+    /// Height of the font's character cell, in logical units.
+    pub height: i32,
+    /// Average width of the font's characters, in logical units.
+    pub width: i32,
+    /// Angle between the escapement vector and the x-axis, in tenths of a
+    /// degree.
+    pub escapement: i32,
+    /// Angle between each character's baseline and the x-axis, in tenths of a
+    /// degree.
+    pub orientation: i32,
+    /// Weight of the font, in the range zero through 1000.
+    pub weight: i32,
+    /// Non-zero for an italic font.
+    pub italic: u8,
+    /// Non-zero for an underlined font.
+    pub underline: u8,
+    /// Non-zero for a struck-out font.
+    pub strike_out: u8,
+    /// Character set, a value of the `CharacterSet` enumeration.
+    pub char_set: u8,
+    /// Output precision, a value of the `OutPrecision` enumeration.
+    pub out_precision: u8,
+    /// Clipping precision, a combination of the `ClipPrecision` flags.
+    pub clip_precision: u8,
+    /// Output quality, a value of the `FontQuality` enumeration.
+    pub quality: u8,
+    /// Pitch and family of the font.
+    pub pitch_and_family: u8,
+    /// Type name, as the 32 UTF-16 units the field holds.
+    pub face_name: [u16; 32],
+}
+
+impl LogFont {
+    /// Size of the wire form, in bytes.
+    pub const SIZE: usize = 92;
+    /// Reads a `LogFont` field.
+    pub(crate) fn read(reader: &mut Reader<'_>) -> Result<Self, ParseError> {
+        let mut font = Self {
+            height: reader.read_i32()?,
+            width: reader.read_i32()?,
+            escapement: reader.read_i32()?,
+            orientation: reader.read_i32()?,
+            weight: reader.read_i32()?,
+            italic: reader.read_u8()?,
+            underline: reader.read_u8()?,
+            strike_out: reader.read_u8()?,
+            char_set: reader.read_u8()?,
+            out_precision: reader.read_u8()?,
+            clip_precision: reader.read_u8()?,
+            quality: reader.read_u8()?,
+            pitch_and_family: reader.read_u8()?,
+            face_name: [0; 32],
+        };
+        for unit in &mut font.face_name {
+            *unit = reader.read_u16()?;
+        }
+        Ok(font)
+    }
+    /// Writes a `LogFont` field.
+    pub fn write_to<W: Write>(&self, out: &mut W) -> io::Result<()> {
+        out.put_i32(self.height)?;
+        out.put_i32(self.width)?;
+        out.put_i32(self.escapement)?;
+        out.put_i32(self.orientation)?;
+        out.put_i32(self.weight)?;
+        out.put_u8(self.italic)?;
+        out.put_u8(self.underline)?;
+        out.put_u8(self.strike_out)?;
+        out.put_u8(self.char_set)?;
+        out.put_u8(self.out_precision)?;
+        out.put_u8(self.clip_precision)?;
+        out.put_u8(self.quality)?;
+        out.put_u8(self.pitch_and_family)?;
+        for unit in &self.face_name {
+            out.put_u16(*unit)?;
+        }
+        Ok(())
+    }
+    /// The typeface name, decoded from UTF-16LE up to its terminating null.
+    ///
+    /// Unpaired surrogates are replaced with the Unicode replacement character
+    /// instead of failing.
+    pub fn face_name(&self) -> String {
+        let units: Vec<u16> = self
+            .face_name
+            .iter()
+            .copied()
+            .take_while(|unit| *unit != 0)
+            .collect();
+        String::from_utf16_lossy(&units)
+    }
+}

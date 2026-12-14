@@ -1,7 +1,8 @@
 use std::io::{self, Write};
 
 use crate::geom::{
-    ColorRef, LogBrushEx, LogPaletteEntry, LogPen, PointL, PointS, RectL, SizeL, XForm,
+    BlendFunction, ColorAdjustment, ColorRef, LogBrushEx, LogFont, LogPaletteEntry, LogPen, PointL,
+    PointS, RectL, SizeL, TriVertex, UniversalFontId, XForm,
 };
 use crate::reader::Reader;
 use crate::record::Record;
@@ -488,6 +489,708 @@ pub struct ExtCreatePenRecord {
     pub tail: Vec<u8>,
 }
 
+/// EMR_SETCOLORADJUSTMENT: the twelve values of one `ColorAdjustment` object.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct ColorAdjustmentRecord {
+    /// The colour adjustment values the record sets.
+    pub adjustment: ColorAdjustment,
+}
+
+/// EMR_EXTFLOODFILL: where filling starts, the colour and how to use it.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct ExtFloodFillRecord {
+    /// Point at which filling starts, in logical units.
+    pub start: PointL,
+    /// Colour the fill mode is applied to.
+    pub color: ColorRef,
+    /// A value of the `FloodFill` enumeration.
+    pub flood_fill_mode: u32,
+    /// Bytes after the fixed fields.
+    pub tail: Vec<u8>,
+}
+
+/// EMR_POLYDRAW and EMR_POLYDRAW16: a point array and how each point is used.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct PolyDrawRecord {
+    /// Smallest rectangle that encloses the points.
+    pub bounds: RectL,
+    /// Points, in logical units.
+    pub points: Vec<PointL>,
+    /// One `Point` enumeration value per point.
+    pub types: Vec<u8>,
+    /// Bytes after the point types.
+    pub tail: Vec<u8>,
+}
+
+/// EMR_POLYDRAW16: the 16-bit form of [`PolyDrawRecord`].
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct PolyDraw16Record {
+    /// Smallest rectangle that encloses the points.
+    pub bounds: RectL,
+    /// Points, in logical units.
+    pub points: Vec<PointS>,
+    /// One `Point` enumeration value per point.
+    pub types: Vec<u8>,
+    /// Bytes after the point types.
+    pub tail: Vec<u8>,
+}
+
+/// EMR_EXTSELECTCLIPRGN: a region and how to combine it with the clipping
+/// region.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct ExtSelectClipRgnRecord {
+    /// Length of `data`, in bytes.
+    pub data_size: u32,
+    /// A value of the `RegionMode` enumeration.
+    pub region_mode: u32,
+    /// Region data, a `RegionData` object kept verbatim.
+    pub data: Vec<u8>,
+    /// Bytes after the region data.
+    pub tail: Vec<u8>,
+}
+
+/// EMR_EXTCREATEFONTINDIRECTW: an object-table index and a logical font.
+///
+/// MS-EMF section 2.3.7.4 allows `elw` to hold a `LogFontPanose` object or a
+/// longer `LogFontExDv` one, and both open with the `LogFont` object this
+/// record decodes; the rest of the font stays in `tail`.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct CreateFontIndirectRecord {
+    /// Object-table index the font occupies.
+    pub font_handle: u32,
+    /// The typeface and the metrics every form of the record carries.
+    pub font: LogFont,
+    /// The extended font fields that follow the `LogFont` object.
+    pub tail: Vec<u8>,
+}
+
+/// EMR_EXTTEXTOUTA and EMR_EXTTEXTOUTW: the graphics mode, two scale factors
+/// and one `EmrText` object.
+///
+/// The `EmrText` rectangle is optional, and MS-EMF section 2.2.5 ties its
+/// presence to the `ETO_NO_RECT` option, so the option bits select the layout.
+/// The string and the character spacing the `EmrText` offsets name stay in
+/// `tail`, which is what keeps the record byte-exact.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ExtTextOutRecord {
+    /// Bounding rectangle, which MS-EMF says must be ignored on receipt.
+    pub bounds: RectL,
+    /// A value of the `GraphicsMode` enumeration.
+    pub graphics_mode: u32,
+    /// Horizontal scale factor from page space to 0.01 millimetre units.
+    pub ex_scale: f32,
+    /// Vertical scale factor from page space to 0.01 millimetre units.
+    pub ey_scale: f32,
+    /// Point the string is positioned against, in logical units.
+    pub reference: PointL,
+    /// Number of characters the record outputs.
+    pub char_count: u32,
+    /// Offset of the string from the record start, in bytes.
+    pub off_string: u32,
+    /// A combination of `ExtTextOutOptions` values.
+    pub options: u32,
+    /// Clipping and opaquing rectangle, absent under `ETO_NO_RECT`.
+    pub rectangle: Option<RectL>,
+    /// Offset of the character spacing array from the record start, in bytes.
+    pub off_dx: u32,
+    /// Everything after the fixed fields: the string, the spacing array and
+    /// the alignment padding between them.
+    pub tail: Vec<u8>,
+}
+
+/// `ETO_NO_RECT`, the option that leaves the `EmrText` rectangle out.
+pub const ETO_NO_RECT: u32 = 0x0000_0100;
+/// `ETO_PDY`, the option that makes the spacing array hold two values per
+/// character.
+pub const ETO_PDY: u32 = 0x0000_2000;
+
+/// Length of the `EmrText` fixed fields that precede the optional rectangle.
+const EMR_TEXT_HEAD: usize = PointL::SIZE + 3 * 4;
+
+/// Length of the bounds, the graphics mode and the two scale factors that
+/// precede the `EmrText` object.
+const EXT_TEXT_OUT_HEAD: usize = RectL::SIZE + 3 * 4;
+
+/// The eight bytes of type and size fields that open every EMF record, which
+/// the `EmrText` offsets count from.
+const RECORD_HEADER_OFFSET: usize = 8;
+
+impl ExtTextOutRecord {
+    /// Length of the fixed part of the payload, which the optional rectangle
+    /// makes 52 or 68 bytes.
+    fn fixed_len(&self) -> usize {
+        EXT_TEXT_OUT_HEAD + EMR_TEXT_HEAD + 4 + self.rectangle.map_or(0, |_| RectL::SIZE)
+    }
+
+    /// The byte range `[offset, offset + len)` of the whole record, which is
+    /// how MS-EMF states the `EmrText` offsets.
+    fn record_slice(&self, offset: u32, len: usize) -> Option<&[u8]> {
+        if offset == 0 || len == 0 {
+            return None;
+        }
+        let start = usize::try_from(offset)
+            .ok()?
+            .checked_sub(RECORD_HEADER_OFFSET + self.fixed_len())?;
+        let end = start.checked_add(len)?;
+        self.tail.get(start..end)
+    }
+
+    /// The output string's bytes, or `None` when the record's own offsets do
+    /// not name a range inside it.
+    ///
+    /// `char_size` is one for `EMR_EXTTEXTOUTA` and two for
+    /// `EMR_EXTTEXTOUTW`.
+    pub fn string_bytes(&self, char_size: usize) -> Option<&[u8]> {
+        let len = usize::try_from(self.char_count)
+            .ok()?
+            .checked_mul(char_size)?;
+        self.record_slice(self.off_string, len)
+    }
+
+    /// The output string of an `EMR_EXTTEXTOUTA` record, decoded as
+    /// Windows-1252.
+    ///
+    /// The code page really belongs to the selected font's character set,
+    /// which this record does not carry, so this is the usual reading rather
+    /// than a certain one.
+    pub fn text_a(&self) -> Option<String> {
+        let bytes = self.string_bytes(1)?;
+        Some(bytes.iter().map(|byte| byte_windows_1252(*byte)).collect())
+    }
+
+    /// The output string of an `EMR_EXTTEXTOUTW` record, decoded from
+    /// UTF-16LE.
+    ///
+    /// Unpaired surrogates are replaced with the Unicode replacement character
+    /// instead of failing.
+    pub fn text_w(&self) -> Option<String> {
+        let bytes = self.string_bytes(2)?;
+        let (pairs, remainder) = bytes.as_chunks::<2>();
+        debug_assert!(remainder.is_empty(), "the string holds whole units");
+        let units: Vec<u16> = pairs.iter().map(|pair| u16::from_le_bytes(*pair)).collect();
+        Some(String::from_utf16_lossy(&units))
+    }
+
+    /// The character spacing array, one value per character and two per
+    /// character under `ETO_PDY`, or `None` when the record's own offsets do
+    /// not name a range inside it.
+    pub fn dx(&self) -> Option<Vec<u32>> {
+        let per_char = if self.options & ETO_PDY != 0 { 2 } else { 1 };
+        let count = usize::try_from(self.char_count)
+            .ok()?
+            .checked_mul(per_char)?
+            .checked_mul(4)?;
+        let bytes = self.record_slice(self.off_dx, count)?;
+        let (values, remainder) = bytes.as_chunks::<4>();
+        debug_assert!(remainder.is_empty(), "the array holds whole values");
+        Some(
+            values
+                .iter()
+                .map(|value| u32::from_le_bytes(*value))
+                .collect(),
+        )
+    }
+}
+
+/// Maps one byte of an `EMR_EXTTEXTOUTA` string to its Windows-1252 character,
+/// replacing an unassigned byte with the Unicode replacement character.
+fn byte_windows_1252(byte: u8) -> char {
+    match byte {
+        0x80..=0x9F => WINDOWS_1252_HIGH[usize::from(byte - 0x80)],
+        other => char::from(other),
+    }
+}
+
+/// The characters Windows-1252 assigns to the bytes 0x80 to 0x9F, with the
+/// Unicode replacement character where the code page assigns none.
+const WINDOWS_1252_HIGH: [char; 32] = [
+    '\u{20AC}', '\u{FFFD}', '\u{201A}', '\u{0192}', '\u{201E}', '\u{2026}', '\u{2020}', '\u{2021}',
+    '\u{02C6}', '\u{2030}', '\u{0160}', '\u{2039}', '\u{0152}', '\u{FFFD}', '\u{017D}', '\u{FFFD}',
+    '\u{FFFD}', '\u{2018}', '\u{2019}', '\u{201C}', '\u{201D}', '\u{2022}', '\u{2013}', '\u{2014}',
+    '\u{02DC}', '\u{2122}', '\u{0161}', '\u{203A}', '\u{0153}', '\u{FFFD}', '\u{017E}', '\u{0178}',
+];
+
+/// EMR_POLYTEXTOUTA and EMR_POLYTEXTOUTW: the graphics mode, two scale
+/// factors and a count of `EmrText` objects.
+///
+/// The `EmrText` array that follows is variable-length in a way MS-EMF
+/// section 2.2.5 states per string rather than per record, so it stays in
+/// `tail`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct PolyTextOutRecord {
+    /// Smallest rectangle that encloses the strings.
+    pub bounds: RectL,
+    /// A value of the `GraphicsMode` enumeration.
+    pub graphics_mode: u32,
+    /// Horizontal scale factor from page space to 0.01 millimetre units.
+    pub ex_scale: f32,
+    /// Vertical scale factor from page space to 0.01 millimetre units.
+    pub ey_scale: f32,
+    /// Number of `EmrText` objects that follow.
+    pub string_count: u32,
+    /// The `EmrText` objects, kept verbatim.
+    pub tail: Vec<u8>,
+}
+
+/// EMR_SMALLTEXTOUT: one string placed by coordinates, with an optional
+/// bounding rectangle.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct SmallTextOutRecord {
+    /// Horizontal coordinate where the string is placed, in logical units.
+    pub x: i32,
+    /// Vertical coordinate where the string is placed, in logical units.
+    pub y: i32,
+    /// Number of 16-bit characters in the string.
+    pub char_count: u32,
+    /// A combination of `ExtTextOutOptions` values.
+    pub options: u32,
+    /// A value of the `GraphicsMode` enumeration.
+    pub graphics_mode: u32,
+    /// Horizontal scale factor.
+    pub ex_scale: f32,
+    /// Vertical scale factor.
+    pub ey_scale: f32,
+    /// Bounding rectangle, present unless `options` has `ETO_NO_RECT`.
+    pub bounds: Option<RectL>,
+    /// The string, in the 8-bit or 16-bit codes `options` selects, and any
+    /// alignment padding.
+    pub tail: Vec<u8>,
+}
+
+/// EMR_CREATECOLORSPACE and EMR_CREATECOLORSPACEW: an object-table index and a
+/// logical colour space.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct CreateColorSpaceRecord {
+    /// Object-table index the colour space occupies.
+    pub color_space_handle: u32,
+    /// The `LogColorSpace` or `LogColorSpaceW` object, and for the wide form
+    /// the flags, the data size and the data that follow it.
+    pub tail: Vec<u8>,
+}
+
+/// EMR_GLSRECORD: a block of OpenGL function data.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct GlsRecord {
+    /// Length of `tail`, in bytes, as the record declares it.
+    pub data_size: u32,
+    /// The OpenGL function data, and any alignment padding.
+    pub tail: Vec<u8>,
+}
+
+/// EMR_GLSBOUNDEDRECORD: OpenGL function data with the rectangle it draws in.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct GlsBoundedRecord {
+    /// Bounding rectangle of the output the function produces.
+    pub bounds: RectL,
+    /// Length of `tail`, in bytes, as the record declares it.
+    pub data_size: u32,
+    /// The OpenGL function data, and any alignment padding.
+    pub tail: Vec<u8>,
+}
+
+/// EMR_PIXELFORMAT: one `PixelFormatDescriptor` object.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PixelFormatRecord {
+    /// The 40 bytes of the descriptor, kept verbatim.
+    pub descriptor: [u8; Self::DESCRIPTOR_SIZE],
+}
+
+impl Default for PixelFormatRecord {
+    fn default() -> Self {
+        Self {
+            descriptor: [0; Self::DESCRIPTOR_SIZE],
+        }
+    }
+}
+
+impl PixelFormatRecord {
+    /// Length of the `PixelFormatDescriptor` object, in bytes.
+    pub const DESCRIPTOR_SIZE: usize = 40;
+}
+
+/// EMR_DRAWESCAPE and EMR_EXTESCAPE: an escape code and a block of data for a
+/// printer driver.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct EscapeRecord {
+    /// Printer driver escape code.
+    pub escape: u32,
+    /// Length of `tail`, in bytes, as the record declares it.
+    pub data_size: u32,
+    /// The data for the driver, and any alignment padding.
+    pub tail: Vec<u8>,
+}
+
+/// EMR_NAMEDESCAPE: an escape code, the name of a printer driver and a block
+/// of data for it.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct NamedEscapeRecord {
+    /// Printer driver escape code.
+    pub escape: u32,
+    /// Length of `driver_name`, in bytes.
+    pub driver_size: u32,
+    /// Length of `data`, in bytes.
+    pub data_size: u32,
+    /// The null-terminated UTF-16 driver name.
+    pub driver_name: Vec<u8>,
+    /// The data for the driver.
+    pub data: Vec<u8>,
+    /// Bytes after the driver data.
+    pub tail: Vec<u8>,
+}
+
+/// EMR_FORCEUFIMAPPING: one font identifier.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct UniversalFontIdRecord {
+    /// The font the record maps to.
+    pub ufi: UniversalFontId,
+}
+
+/// EMR_COLORCORRECTPALETTE: a palette and the range of entries to correct.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct ColorCorrectPaletteRecord {
+    /// Object-table index of the palette.
+    pub palette_handle: u32,
+    /// Index of the first entry to correct.
+    pub first_entry: u32,
+    /// Number of entries to correct.
+    pub entry_count: u32,
+    /// Undefined and unused.
+    pub reserved: u32,
+}
+
+/// EMR_SETICMPROFILEA and EMR_SETICMPROFILEW: a colour profile name and its
+/// data.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct IcmProfileRecord {
+    /// Image colour management flags.
+    pub flags: u32,
+    /// Length of the profile name, in bytes.
+    pub name_size: u32,
+    /// Length of the profile data, in bytes.
+    pub data_size: u32,
+    /// The profile name, the profile data and any alignment padding.
+    pub tail: Vec<u8>,
+}
+
+/// EMR_COLORMATCHTOTARGETW: the colour space action and a target profile.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct ColorMatchToTargetRecord {
+    /// A value of the `ColorSpace` enumeration.
+    pub action: u32,
+    /// A value of the `ColorMatchToTarget` enumeration.
+    pub flags: u32,
+    /// Length of the target profile's name, in bytes.
+    pub name_size: u32,
+    /// Length of the target profile's data, in bytes.
+    pub data_size: u32,
+    /// The UTF-16 name and the raw data of the target profile.
+    pub tail: Vec<u8>,
+}
+
+/// EMR_SETTEXTJUSTIFICATION: how much extra space the break characters of a
+/// justified string share.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct TextJustificationRecord {
+    /// Total extra space to add, in logical units.
+    pub break_extra: i32,
+    /// Number of break characters.
+    pub break_count: i32,
+}
+
+/// EMR_SETLINKEDUFIS: the fonts that stand in for one another.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct SetLinkedUfisRecord {
+    /// Number of font identifiers that follow.
+    pub count: u32,
+    /// The linked font identifiers.
+    pub ufis: Vec<UniversalFontId>,
+    /// The eight reserved bytes the record ends with, kept verbatim.
+    pub reserved: Vec<u8>,
+    /// Bytes after the reserved field.
+    pub tail: Vec<u8>,
+}
+
+/// EMR_GRADIENTFILL: the vertices of a gradient and the objects that index
+/// them.
+///
+/// The index objects are `GradientRectangle` or `GradientTriangle` values
+/// depending on `mode`, and each rectangle carries four bytes of padding, so
+/// they stay in `tail` with the padding.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct GradientFillRecord {
+    /// Inclusive-inclusive bounding rectangle, in logical units.
+    pub bounds: RectL,
+    /// Number of vertices.
+    pub vertex_count: u32,
+    /// Number of rectangles or triangles to fill.
+    pub object_count: u32,
+    /// A value of the `GradientFill` enumeration.
+    pub mode: u32,
+    /// The vertices, each with its position and colour.
+    pub vertices: Vec<TriVertex>,
+    /// The rectangle or triangle index objects and their padding.
+    pub tail: Vec<u8>,
+}
+
+/// EMR_MASKBLT: a block transfer with a colour mask bitmap.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct MaskBltRecord {
+    /// Destination bounding rectangle, in logical coordinates.
+    pub bounds: RectL,
+    /// Left edge of the destination, in logical units.
+    pub x_dest: i32,
+    /// Top edge of the destination, in logical units.
+    pub y_dest: i32,
+    /// Width of the destination, in logical units.
+    pub cx_dest: i32,
+    /// Height of the destination, in logical units.
+    pub cy_dest: i32,
+    /// Quaternary raster operation: a foreground and a background ternary
+    /// operation in one 32-bit value.
+    pub rop4: u32,
+    /// Left edge of the source, in logical units.
+    pub x_src: i32,
+    /// Top edge of the source, in logical units.
+    pub y_src: i32,
+    /// World-space to page-space transform for the source.
+    pub source_transform: XForm,
+    /// Background colour of the source.
+    pub background_color: ColorRef,
+    /// How to interpret the source colour table, a `DIBColors` value.
+    pub usage_src: u32,
+    /// Offset of the source bitmap header from the record start.
+    pub off_bmi_src: u32,
+    /// Size of the source bitmap header, in bytes.
+    pub cb_bmi_src: u32,
+    /// Offset of the source bitmap bits from the record start.
+    pub off_bits_src: u32,
+    /// Size of the source bitmap bits, in bytes.
+    pub cb_bits_src: u32,
+    /// Left edge of the mask, in logical units.
+    pub x_mask: i32,
+    /// Top edge of the mask, in logical units.
+    pub y_mask: i32,
+    /// How to interpret the mask colour table, a `DIBColors` value.
+    pub usage_mask: u32,
+    /// Offset of the mask bitmap header from the record start.
+    pub off_bmi_mask: u32,
+    /// Size of the mask bitmap header, in bytes.
+    pub cb_bmi_mask: u32,
+    /// Offset of the mask bitmap bits from the record start.
+    pub off_bits_mask: u32,
+    /// Size of the mask bitmap bits, in bytes.
+    pub cb_bits_mask: u32,
+    /// Everything after the fixed fields: both bitmaps and any padding.
+    pub tail: Vec<u8>,
+}
+
+/// EMR_PLGBLT: a block transfer into a parallelogram, with a colour mask
+/// bitmap.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct PlgBltRecord {
+    /// Destination bounding rectangle, in logical coordinates.
+    pub bounds: RectL,
+    /// Three corners of the destination parallelogram: upper-left,
+    /// upper-right and lower-left.
+    pub destination: [PointL; 3],
+    /// Left edge of the source, in logical units.
+    pub x_src: i32,
+    /// Top edge of the source, in logical units.
+    pub y_src: i32,
+    /// Width of the source, in logical units.
+    pub cx_src: i32,
+    /// Height of the source, in logical units.
+    pub cy_src: i32,
+    /// World-space to page-space transform for the source.
+    pub source_transform: XForm,
+    /// Background colour of the source.
+    pub background_color: ColorRef,
+    /// How to interpret the source colour table, a `DIBColors` value.
+    pub usage_src: u32,
+    /// Offset of the source bitmap header from the record start.
+    pub off_bmi_src: u32,
+    /// Size of the source bitmap header, in bytes.
+    pub cb_bmi_src: u32,
+    /// Offset of the source bitmap bits from the record start.
+    pub off_bits_src: u32,
+    /// Size of the source bitmap bits, in bytes.
+    pub cb_bits_src: u32,
+    /// Left edge of the mask, in logical units.
+    pub x_mask: i32,
+    /// Top edge of the mask, in logical units.
+    pub y_mask: i32,
+    /// How to interpret the mask colour table, a `DIBColors` value.
+    pub usage_mask: u32,
+    /// Offset of the mask bitmap header from the record start.
+    pub off_bmi_mask: u32,
+    /// Size of the mask bitmap header, in bytes.
+    pub cb_bmi_mask: u32,
+    /// Offset of the mask bitmap bits from the record start.
+    pub off_bits_mask: u32,
+    /// Size of the mask bitmap bits, in bytes.
+    pub cb_bits_mask: u32,
+    /// Everything after the fixed fields: both bitmaps and any padding.
+    pub tail: Vec<u8>,
+}
+
+/// EMR_SETDIBITSTODEVICE: a block transfer of device-independent bits to a
+/// destination rectangle.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct SetDibitsToDeviceRecord {
+    /// Destination bounding rectangle, in logical coordinates.
+    pub bounds: RectL,
+    /// Left edge of the destination, in logical units.
+    pub x_dest: i32,
+    /// Top edge of the destination, in logical units.
+    pub y_dest: i32,
+    /// Left edge of the source, in pixels.
+    pub x_src: i32,
+    /// Bottom edge of the source, in pixels.
+    pub y_src: i32,
+    /// Width of the source, in pixels.
+    pub cx_src: i32,
+    /// Height of the source, in pixels.
+    pub cy_src: i32,
+    /// Offset of the source bitmap header from the record start.
+    pub off_bmi_src: u32,
+    /// Size of the source bitmap header, in bytes.
+    pub cb_bmi_src: u32,
+    /// Offset of the source bitmap bits from the record start.
+    pub off_bits_src: u32,
+    /// Size of the source bitmap bits, in bytes.
+    pub cb_bits_src: u32,
+    /// How to interpret the source colour table, a `DIBColors` value.
+    pub usage_src: u32,
+    /// First scan line in the array.
+    pub start_scan: u32,
+    /// Number of scan lines.
+    pub scan_count: u32,
+    /// Everything after the fixed fields: the bitmap and any padding.
+    pub tail: Vec<u8>,
+}
+
+/// EMR_STRETCHDIBITS: a block transfer of device-independent bits that scales
+/// the source to the destination.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct StretchDibitsRecord {
+    /// Destination bounding rectangle, in logical coordinates.
+    pub bounds: RectL,
+    /// Left edge of the destination, in logical units.
+    pub x_dest: i32,
+    /// Top edge of the destination, in logical units.
+    pub y_dest: i32,
+    /// Left edge of the source, in pixels.
+    pub x_src: i32,
+    /// Top edge of the source, in pixels.
+    pub y_src: i32,
+    /// Width of the source, in pixels.
+    pub cx_src: i32,
+    /// Height of the source, in pixels.
+    pub cy_src: i32,
+    /// Offset of the source bitmap header from the record start.
+    pub off_bmi_src: u32,
+    /// Size of the source bitmap header, in bytes.
+    pub cb_bmi_src: u32,
+    /// Offset of the source bitmap bits from the record start.
+    pub off_bits_src: u32,
+    /// Size of the source bitmap bits, in bytes.
+    pub cb_bits_src: u32,
+    /// How to interpret the source colour table, a `DIBColors` value.
+    pub usage_src: u32,
+    /// Ternary raster operation code.
+    pub raster_operation: u32,
+    /// Width of the destination, in logical units.
+    pub cx_dest: i32,
+    /// Height of the destination, in logical units.
+    pub cy_dest: i32,
+    /// Everything after the fixed fields: the bitmap and any padding.
+    pub tail: Vec<u8>,
+}
+
+/// EMR_ALPHABLEND: a block transfer that blends source and destination by
+/// alpha transparency.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct AlphaBlendRecord {
+    /// Destination bounding rectangle, in logical coordinates.
+    pub bounds: RectL,
+    /// Left edge of the destination, in logical units.
+    pub x_dest: i32,
+    /// Top edge of the destination, in logical units.
+    pub y_dest: i32,
+    /// Width of the destination, in logical units.
+    pub cx_dest: i32,
+    /// Height of the destination, in logical units.
+    pub cy_dest: i32,
+    /// How the source and destination are blended.
+    pub blend: BlendFunction,
+    /// Left edge of the source, in logical units.
+    pub x_src: i32,
+    /// Top edge of the source, in logical units.
+    pub y_src: i32,
+    /// World-space to page-space transform for the source.
+    pub source_transform: XForm,
+    /// Background colour of the source.
+    pub background_color: ColorRef,
+    /// How to interpret the source colour table, a `DIBColors` value.
+    pub usage_src: u32,
+    /// Offset of the source bitmap header from the record start.
+    pub off_bmi_src: u32,
+    /// Size of the source bitmap header, in bytes.
+    pub cb_bmi_src: u32,
+    /// Offset of the source bitmap bits from the record start.
+    pub off_bits_src: u32,
+    /// Size of the source bitmap bits, in bytes.
+    pub cb_bits_src: u32,
+    /// Width of the source, in logical units.
+    pub cx_src: i32,
+    /// Height of the source, in logical units.
+    pub cy_src: i32,
+    /// Everything after the fixed fields: the bitmap and any padding.
+    pub tail: Vec<u8>,
+}
+
+/// EMR_TRANSPARENTBLT: a block transfer that treats one colour as
+/// transparent.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct TransparentBltRecord {
+    /// Destination bounding rectangle, in logical coordinates.
+    pub bounds: RectL,
+    /// Left edge of the destination, in logical units.
+    pub x_dest: i32,
+    /// Top edge of the destination, in logical units.
+    pub y_dest: i32,
+    /// Width of the destination, in logical units.
+    pub cx_dest: i32,
+    /// Height of the destination, in logical units.
+    pub cy_dest: i32,
+    /// Colour of the source that is treated as transparent.
+    pub transparent_color: ColorRef,
+    /// Left edge of the source, in logical units.
+    pub x_src: i32,
+    /// Top edge of the source, in logical units.
+    pub y_src: i32,
+    /// World-space to page-space transform for the source.
+    pub source_transform: XForm,
+    /// Background colour of the source.
+    pub background_color: ColorRef,
+    /// How to interpret the source colour table, a `DIBColors` value.
+    pub usage_src: u32,
+    /// Offset of the source bitmap header from the record start.
+    pub off_bmi_src: u32,
+    /// Size of the source bitmap header, in bytes.
+    pub cb_bmi_src: u32,
+    /// Offset of the source bitmap bits from the record start.
+    pub off_bits_src: u32,
+    /// Size of the source bitmap bits, in bytes.
+    pub cb_bits_src: u32,
+    /// Width of the source, in logical units.
+    pub cx_src: i32,
+    /// Height of the source, in logical units.
+    pub cy_src: i32,
+    /// Everything after the fixed fields: the bitmap and any padding.
+    pub tail: Vec<u8>,
+}
+
 /// EMR_EOF: the palette the metafile leaves selected, and its own size again.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct EofRecord {
@@ -536,6 +1239,185 @@ fn split_head(payload: &[u8], head: usize) -> Option<(&[u8], &[u8])> {
         return None;
     }
     payload.split_at_checked(head)
+}
+
+/// Splits a payload into its declared data and everything that follows it.
+fn split_data(payload: &[u8], data_size: u32) -> Option<(&[u8], &[u8])> {
+    let end = usize::try_from(data_size).ok()?.min(payload.len());
+    payload.split_at_checked(end)
+}
+
+/// Reads one wire field of the kind a [`fields_payload!`] row names.
+macro_rules! field_read {
+    ($reader:ident, u32) => {
+        $reader.read_u32().ok()?
+    };
+    ($reader:ident, i32) => {
+        $reader.read_i32().ok()?
+    };
+    ($reader:ident, u16) => {
+        $reader.read_u16().ok()?
+    };
+    ($reader:ident, f32) => {
+        $reader.read_f32().ok()?
+    };
+    ($reader:ident, rect) => {
+        RectL::read(&mut $reader).ok()?
+    };
+    ($reader:ident, point) => {
+        PointL::read(&mut $reader).ok()?
+    };
+    ($reader:ident, tri_point) => {
+        [
+            PointL::read(&mut $reader).ok()?,
+            PointL::read(&mut $reader).ok()?,
+            PointL::read(&mut $reader).ok()?,
+        ]
+    };
+    ($reader:ident, color) => {
+        ColorRef::read(&mut $reader).ok()?
+    };
+    ($reader:ident, xform) => {
+        XForm::read(&mut $reader).ok()?
+    };
+    ($reader:ident, blend) => {
+        BlendFunction::read(&mut $reader).ok()?
+    };
+    ($reader:ident, adjustment) => {
+        ColorAdjustment::read(&mut $reader).ok()?
+    };
+    ($reader:ident, ufi) => {
+        UniversalFontId::read(&mut $reader).ok()?
+    };
+    ($reader:ident, log_font) => {
+        LogFont::read(&mut $reader).ok()?
+    };
+}
+
+/// Writes one wire field of the kind a [`fields_payload!`] row names.
+macro_rules! field_write {
+    ($out:ident, $field:expr, u32) => {
+        $out.put_u32($field)
+    };
+    ($out:ident, $field:expr, i32) => {
+        $out.put_i32($field)
+    };
+    ($out:ident, $field:expr, u16) => {
+        $out.put_u16($field)
+    };
+    ($out:ident, $field:expr, f32) => {
+        $out.put_f32($field)
+    };
+    ($out:ident, $field:expr, rect) => {
+        $field.write_to($out)
+    };
+    ($out:ident, $field:expr, point) => {
+        $field.write_to($out)
+    };
+    ($out:ident, $field:expr, tri_point) => {{
+        let points = $field;
+        points[0].write_to($out)?;
+        points[1].write_to($out)?;
+        points[2].write_to($out)?;
+        Ok::<(), io::Error>(())
+    }};
+    ($out:ident, $field:expr, color) => {
+        $field.write_to($out)
+    };
+    ($out:ident, $field:expr, xform) => {
+        $field.write_to($out)
+    };
+    ($out:ident, $field:expr, blend) => {
+        $field.write_to($out)
+    };
+    ($out:ident, $field:expr, adjustment) => {
+        $field.write_to($out)
+    };
+    ($out:ident, $field:expr, ufi) => {
+        $field.write_to($out)
+    };
+    ($out:ident, $field:expr, log_font) => {
+        $field.write_to($out)
+    };
+}
+
+/// Size of one wire field of the kind a [`fields_payload!`] row names.
+macro_rules! field_size {
+    (u32) => {
+        4
+    };
+    (i32) => {
+        4
+    };
+    (u16) => {
+        2
+    };
+    (f32) => {
+        4
+    };
+    (rect) => {
+        RectL::SIZE
+    };
+    (point) => {
+        PointL::SIZE
+    };
+    (tri_point) => {
+        3 * PointL::SIZE
+    };
+    (color) => {
+        ColorRef::SIZE
+    };
+    (xform) => {
+        XForm::SIZE
+    };
+    (blend) => {
+        BlendFunction::SIZE
+    };
+    (adjustment) => {
+        ColorAdjustment::SIZE
+    };
+    (ufi) => {
+        UniversalFontId::SIZE
+    };
+    (log_font) => {
+        LogFont::SIZE
+    };
+}
+
+/// Builds the [`EmfPayload`] implementation of a record whose payload is one
+/// fixed sequence of wire fields followed by a byte tail.
+///
+/// The rows are in wire order, so a record's field list and the order its
+/// decoder reads cannot disagree. A payload shorter than the fixed part yields
+/// `None`, which keeps the record as a generic one; a longer payload keeps its
+/// extra bytes in `tail`, so the record still round-trips byte for byte.
+macro_rules! fields_payload {
+    ($record:ident { $( $field:ident : $kind:ident ),* $(,)? }) => {
+        impl $record {
+            /// Length of the fixed part of the payload, in bytes.
+            const FIXED_SIZE: usize = 0 $( + field_size!($kind) )*;
+        }
+
+        impl EmfPayload for $record {
+            fn decode(payload: &[u8]) -> Option<Self> {
+                let (head, tail) = split_head(payload, Self::FIXED_SIZE)?;
+                let mut reader = Reader::new(head);
+                Some(Self {
+                    $( $field: field_read!(reader, $kind), )*
+                    tail: tail.to_vec(),
+                })
+            }
+
+            fn encode<W: Write>(&self, out: &mut W) -> io::Result<()> {
+                $( field_write!(out, self.$field, $kind)?; )*
+                out.put_bytes(&self.tail)
+            }
+
+            fn encoded_len(&self) -> usize {
+                Self::FIXED_SIZE + self.tail.len()
+            }
+        }
+    };
 }
 
 impl EmfPayload for EmptyRecord {
@@ -1474,6 +2356,589 @@ impl EmfPayload for EofRecord {
     }
 }
 
+impl EmfPayload for ColorAdjustmentRecord {
+    fn decode(payload: &[u8]) -> Option<Self> {
+        if payload.len() != ColorAdjustment::SIZE {
+            return None;
+        }
+        Some(Self {
+            adjustment: ColorAdjustment::read(&mut Reader::new(payload)).ok()?,
+        })
+    }
+
+    fn encode<W: Write>(&self, out: &mut W) -> io::Result<()> {
+        self.adjustment.write_to(out)
+    }
+
+    fn encoded_len(&self) -> usize {
+        ColorAdjustment::SIZE
+    }
+}
+
+fields_payload!(ExtFloodFillRecord {
+    start: point,
+    color: color,
+    flood_fill_mode: u32,
+});
+
+macro_rules! poly_draw_payload {
+    ($record:ident, $point:ty) => {
+        impl EmfPayload for $record {
+            fn decode(payload: &[u8]) -> Option<Self> {
+                const HEAD: usize = RectL::SIZE + 4;
+                let (head, _) = split_head(payload, HEAD)?;
+                let mut reader = Reader::new(head);
+                let bounds = RectL::read(&mut reader).ok()?;
+                let count = reader.read_u32().ok()?;
+                let mut reader = Reader::new(&payload[HEAD..]);
+                let points = read_array(&mut reader, count, <$point>::SIZE, |r| <$point>::read(r))?;
+                let types = read_array(&mut reader, count, 1, |r| r.read_u8())?;
+                let used = points.len() * <$point>::SIZE + types.len();
+                let tail = payload[HEAD + used..].to_vec();
+                Some(Self {
+                    bounds,
+                    points,
+                    types,
+                    tail,
+                })
+            }
+
+            fn encode<W: Write>(&self, out: &mut W) -> io::Result<()> {
+                self.bounds.write_to(out)?;
+                out.put_u32(self.points.len() as u32)?;
+                for point in &self.points {
+                    point.write_to(out)?;
+                }
+                for kind in &self.types {
+                    out.put_u8(*kind)?;
+                }
+                out.put_bytes(&self.tail)
+            }
+
+            fn encoded_len(&self) -> usize {
+                RectL::SIZE
+                    + 4
+                    + self.points.len() * <$point>::SIZE
+                    + self.types.len()
+                    + self.tail.len()
+            }
+        }
+    };
+}
+
+poly_draw_payload!(PolyDrawRecord, PointL);
+poly_draw_payload!(PolyDraw16Record, PointS);
+
+impl EmfPayload for ExtSelectClipRgnRecord {
+    fn decode(payload: &[u8]) -> Option<Self> {
+        const HEAD: usize = 8;
+        let (head, body) = split_head(payload, HEAD)?;
+        let mut reader = Reader::new(head);
+        let data_size = reader.read_u32().ok()?;
+        let region_mode = reader.read_u32().ok()?;
+        let (data, tail) = split_region_data(body, data_size)?;
+        Some(Self {
+            data_size,
+            region_mode,
+            data: data.to_vec(),
+            tail: tail.to_vec(),
+        })
+    }
+
+    fn encode<W: Write>(&self, out: &mut W) -> io::Result<()> {
+        out.put_u32(self.data_size)?;
+        out.put_u32(self.region_mode)?;
+        out.put_bytes(&self.data)?;
+        out.put_bytes(&self.tail)
+    }
+
+    fn encoded_len(&self) -> usize {
+        8 + self.data.len() + self.tail.len()
+    }
+}
+
+fields_payload!(CreateFontIndirectRecord {
+    font_handle: u32,
+    font: log_font,
+});
+
+impl EmfPayload for ExtTextOutRecord {
+    fn decode(payload: &[u8]) -> Option<Self> {
+        let (head, _) = split_head(payload, EXT_TEXT_OUT_HEAD)?;
+        let mut reader = Reader::new(head);
+        let bounds = RectL::read(&mut reader).ok()?;
+        let graphics_mode = reader.read_u32().ok()?;
+        let ex_scale = reader.read_f32().ok()?;
+        let ey_scale = reader.read_f32().ok()?;
+
+        let mut reader = Reader::at(payload, EXT_TEXT_OUT_HEAD).ok()?;
+        let reference = PointL::read(&mut reader).ok()?;
+        let char_count = reader.read_u32().ok()?;
+        let off_string = reader.read_u32().ok()?;
+        let options = reader.read_u32().ok()?;
+        // MS-EMF section 2.2.5 makes the rectangle optional, and the option
+        // bits say whether the writer left it out.
+        let has_rect = options & ETO_NO_RECT == 0;
+        let rectangle = if has_rect {
+            Some(RectL::read(&mut reader).ok()?)
+        } else {
+            None
+        };
+        let off_dx = reader.read_u32().ok()?;
+        let fixed = EXT_TEXT_OUT_HEAD + EMR_TEXT_HEAD + 4 + if has_rect { RectL::SIZE } else { 0 };
+        let tail = payload.get(fixed..)?.to_vec();
+        Some(Self {
+            bounds,
+            graphics_mode,
+            ex_scale,
+            ey_scale,
+            reference,
+            char_count,
+            off_string,
+            options,
+            rectangle,
+            off_dx,
+            tail,
+        })
+    }
+
+    fn encode<W: Write>(&self, out: &mut W) -> io::Result<()> {
+        self.bounds.write_to(out)?;
+        out.put_u32(self.graphics_mode)?;
+        out.put_f32(self.ex_scale)?;
+        out.put_f32(self.ey_scale)?;
+        self.reference.write_to(out)?;
+        out.put_u32(self.char_count)?;
+        out.put_u32(self.off_string)?;
+        out.put_u32(self.options)?;
+        if let Some(rectangle) = self.rectangle {
+            rectangle.write_to(out)?;
+        }
+        out.put_u32(self.off_dx)?;
+        out.put_bytes(&self.tail)
+    }
+
+    fn encoded_len(&self) -> usize {
+        self.fixed_len() + self.tail.len()
+    }
+}
+
+fields_payload!(PolyTextOutRecord {
+    bounds: rect,
+    graphics_mode: u32,
+    ex_scale: f32,
+    ey_scale: f32,
+    string_count: u32,
+});
+
+/// Length of the fixed part of an `EMR_SMALLTEXTOUT` payload before the
+/// optional bounding rectangle.
+const SMALL_TEXT_OUT_HEAD: usize = 7 * 4;
+
+impl EmfPayload for SmallTextOutRecord {
+    fn decode(payload: &[u8]) -> Option<Self> {
+        let (head, body) = split_head(payload, SMALL_TEXT_OUT_HEAD)?;
+        let mut reader = Reader::new(head);
+        let x = reader.read_i32().ok()?;
+        let y = reader.read_i32().ok()?;
+        let char_count = reader.read_u32().ok()?;
+        let options = reader.read_u32().ok()?;
+        let graphics_mode = reader.read_u32().ok()?;
+        let ex_scale = reader.read_f32().ok()?;
+        let ey_scale = reader.read_f32().ok()?;
+        // MS-EMF section 2.3.5.34 makes the bounds optional, and the option
+        // bits say whether the writer left them out.
+        let has_bounds = options & ETO_NO_RECT == 0;
+        let bounds = if has_bounds {
+            Some(RectL::read(&mut Reader::new(body)).ok()?)
+        } else {
+            None
+        };
+        let tail = body
+            .get(if has_bounds { RectL::SIZE } else { 0 }..)?
+            .to_vec();
+        Some(Self {
+            x,
+            y,
+            char_count,
+            options,
+            graphics_mode,
+            ex_scale,
+            ey_scale,
+            bounds,
+            tail,
+        })
+    }
+
+    fn encode<W: Write>(&self, out: &mut W) -> io::Result<()> {
+        out.put_i32(self.x)?;
+        out.put_i32(self.y)?;
+        out.put_u32(self.char_count)?;
+        out.put_u32(self.options)?;
+        out.put_u32(self.graphics_mode)?;
+        out.put_f32(self.ex_scale)?;
+        out.put_f32(self.ey_scale)?;
+        if let Some(bounds) = self.bounds {
+            bounds.write_to(out)?;
+        }
+        out.put_bytes(&self.tail)
+    }
+
+    fn encoded_len(&self) -> usize {
+        SMALL_TEXT_OUT_HEAD + self.bounds.map_or(0, |_| RectL::SIZE) + self.tail.len()
+    }
+}
+
+fields_payload!(CreateColorSpaceRecord {
+    color_space_handle: u32,
+});
+
+fields_payload!(GlsRecord { data_size: u32 });
+
+fields_payload!(GlsBoundedRecord {
+    bounds: rect,
+    data_size: u32,
+});
+
+impl EmfPayload for PixelFormatRecord {
+    fn decode(payload: &[u8]) -> Option<Self> {
+        if payload.len() != Self::DESCRIPTOR_SIZE {
+            return None;
+        }
+        let descriptor: [u8; Self::DESCRIPTOR_SIZE] = payload.try_into().ok()?;
+        Some(Self { descriptor })
+    }
+
+    fn encode<W: Write>(&self, out: &mut W) -> io::Result<()> {
+        out.put_bytes(&self.descriptor)
+    }
+
+    fn encoded_len(&self) -> usize {
+        Self::DESCRIPTOR_SIZE
+    }
+}
+
+fields_payload!(EscapeRecord {
+    escape: u32,
+    data_size: u32,
+});
+
+impl EmfPayload for NamedEscapeRecord {
+    fn decode(payload: &[u8]) -> Option<Self> {
+        const HEAD: usize = 12;
+        let (head, body) = split_head(payload, HEAD)?;
+        let mut reader = Reader::new(head);
+        let escape = reader.read_u32().ok()?;
+        let driver_size = reader.read_u32().ok()?;
+        let data_size = reader.read_u32().ok()?;
+        let (driver_name, rest) = split_data(body, driver_size)?;
+        let (data, tail) = split_data(rest, data_size)?;
+        Some(Self {
+            escape,
+            driver_size,
+            data_size,
+            driver_name: driver_name.to_vec(),
+            data: data.to_vec(),
+            tail: tail.to_vec(),
+        })
+    }
+
+    fn encode<W: Write>(&self, out: &mut W) -> io::Result<()> {
+        out.put_u32(self.escape)?;
+        out.put_u32(self.driver_size)?;
+        out.put_u32(self.data_size)?;
+        out.put_bytes(&self.driver_name)?;
+        out.put_bytes(&self.data)?;
+        out.put_bytes(&self.tail)
+    }
+
+    fn encoded_len(&self) -> usize {
+        12 + self.driver_name.len() + self.data.len() + self.tail.len()
+    }
+}
+
+impl EmfPayload for UniversalFontIdRecord {
+    fn decode(payload: &[u8]) -> Option<Self> {
+        if payload.len() != UniversalFontId::SIZE {
+            return None;
+        }
+        Some(Self {
+            ufi: UniversalFontId::read(&mut Reader::new(payload)).ok()?,
+        })
+    }
+
+    fn encode<W: Write>(&self, out: &mut W) -> io::Result<()> {
+        self.ufi.write_to(out)
+    }
+
+    fn encoded_len(&self) -> usize {
+        UniversalFontId::SIZE
+    }
+}
+
+impl EmfPayload for ColorCorrectPaletteRecord {
+    fn decode(payload: &[u8]) -> Option<Self> {
+        if payload.len() != 16 {
+            return None;
+        }
+        let mut reader = Reader::new(payload);
+        Some(Self {
+            palette_handle: reader.read_u32().ok()?,
+            first_entry: reader.read_u32().ok()?,
+            entry_count: reader.read_u32().ok()?,
+            reserved: reader.read_u32().ok()?,
+        })
+    }
+
+    fn encode<W: Write>(&self, out: &mut W) -> io::Result<()> {
+        out.put_u32(self.palette_handle)?;
+        out.put_u32(self.first_entry)?;
+        out.put_u32(self.entry_count)?;
+        out.put_u32(self.reserved)
+    }
+
+    fn encoded_len(&self) -> usize {
+        16
+    }
+}
+
+fields_payload!(IcmProfileRecord {
+    flags: u32,
+    name_size: u32,
+    data_size: u32,
+});
+
+fields_payload!(ColorMatchToTargetRecord {
+    action: u32,
+    flags: u32,
+    name_size: u32,
+    data_size: u32,
+});
+
+impl EmfPayload for TextJustificationRecord {
+    fn decode(payload: &[u8]) -> Option<Self> {
+        if payload.len() != 8 {
+            return None;
+        }
+        let mut reader = Reader::new(payload);
+        Some(Self {
+            break_extra: reader.read_i32().ok()?,
+            break_count: reader.read_i32().ok()?,
+        })
+    }
+
+    fn encode<W: Write>(&self, out: &mut W) -> io::Result<()> {
+        out.put_i32(self.break_extra)?;
+        out.put_i32(self.break_count)
+    }
+
+    fn encoded_len(&self) -> usize {
+        8
+    }
+}
+
+/// Length of the reserved field an `EMR_SETLINKEDUFIS` record ends with.
+const LINKED_UFIS_RESERVED: usize = 8;
+
+impl EmfPayload for SetLinkedUfisRecord {
+    fn decode(payload: &[u8]) -> Option<Self> {
+        const HEAD: usize = 4;
+        let (head, body) = split_head(payload, HEAD)?;
+        let count = Reader::new(head).read_u32().ok()?;
+        let mut reader = Reader::new(body);
+        let ufis = read_array(&mut reader, count, UniversalFontId::SIZE, |r| {
+            UniversalFontId::read(r)
+        })?;
+        let used = ufis.len() * UniversalFontId::SIZE;
+        let (reserved, tail) = split_at_len(&body[used..], LINKED_UFIS_RESERVED)?;
+        Some(Self {
+            count,
+            ufis,
+            reserved: reserved.to_vec(),
+            tail: tail.to_vec(),
+        })
+    }
+
+    fn encode<W: Write>(&self, out: &mut W) -> io::Result<()> {
+        out.put_u32(self.count)?;
+        for ufi in &self.ufis {
+            ufi.write_to(out)?;
+        }
+        out.put_bytes(&self.reserved)?;
+        out.put_bytes(&self.tail)
+    }
+
+    fn encoded_len(&self) -> usize {
+        4 + self.ufis.len() * UniversalFontId::SIZE + self.reserved.len() + self.tail.len()
+    }
+}
+
+/// Splits `data` at `len`, capping `len` at what `data` holds.
+fn split_at_len(data: &[u8], len: usize) -> Option<(&[u8], &[u8])> {
+    data.split_at_checked(len.min(data.len()))
+}
+
+impl EmfPayload for GradientFillRecord {
+    fn decode(payload: &[u8]) -> Option<Self> {
+        const HEAD: usize = RectL::SIZE + 12;
+        let (head, body) = split_head(payload, HEAD)?;
+        let mut reader = Reader::new(head);
+        let bounds = RectL::read(&mut reader).ok()?;
+        let vertex_count = reader.read_u32().ok()?;
+        let object_count = reader.read_u32().ok()?;
+        let mode = reader.read_u32().ok()?;
+        let mut reader = Reader::new(body);
+        let vertices = read_array(&mut reader, vertex_count, TriVertex::SIZE, TriVertex::read)?;
+        let tail = body[vertices.len() * TriVertex::SIZE..].to_vec();
+        Some(Self {
+            bounds,
+            vertex_count,
+            object_count,
+            mode,
+            vertices,
+            tail,
+        })
+    }
+
+    fn encode<W: Write>(&self, out: &mut W) -> io::Result<()> {
+        self.bounds.write_to(out)?;
+        out.put_u32(self.vertex_count)?;
+        out.put_u32(self.object_count)?;
+        out.put_u32(self.mode)?;
+        for vertex in &self.vertices {
+            vertex.write_to(out)?;
+        }
+        out.put_bytes(&self.tail)
+    }
+
+    fn encoded_len(&self) -> usize {
+        RectL::SIZE + 12 + self.vertices.len() * TriVertex::SIZE + self.tail.len()
+    }
+}
+
+fields_payload!(MaskBltRecord {
+    bounds: rect,
+    x_dest: i32,
+    y_dest: i32,
+    cx_dest: i32,
+    cy_dest: i32,
+    rop4: u32,
+    x_src: i32,
+    y_src: i32,
+    source_transform: xform,
+    background_color: color,
+    usage_src: u32,
+    off_bmi_src: u32,
+    cb_bmi_src: u32,
+    off_bits_src: u32,
+    cb_bits_src: u32,
+    x_mask: i32,
+    y_mask: i32,
+    usage_mask: u32,
+    off_bmi_mask: u32,
+    cb_bmi_mask: u32,
+    off_bits_mask: u32,
+    cb_bits_mask: u32,
+});
+
+fields_payload!(PlgBltRecord {
+    bounds: rect,
+    destination: tri_point,
+    x_src: i32,
+    y_src: i32,
+    cx_src: i32,
+    cy_src: i32,
+    source_transform: xform,
+    background_color: color,
+    usage_src: u32,
+    off_bmi_src: u32,
+    cb_bmi_src: u32,
+    off_bits_src: u32,
+    cb_bits_src: u32,
+    x_mask: i32,
+    y_mask: i32,
+    usage_mask: u32,
+    off_bmi_mask: u32,
+    cb_bmi_mask: u32,
+    off_bits_mask: u32,
+    cb_bits_mask: u32,
+});
+
+fields_payload!(SetDibitsToDeviceRecord {
+    bounds: rect,
+    x_dest: i32,
+    y_dest: i32,
+    x_src: i32,
+    y_src: i32,
+    cx_src: i32,
+    cy_src: i32,
+    off_bmi_src: u32,
+    cb_bmi_src: u32,
+    off_bits_src: u32,
+    cb_bits_src: u32,
+    usage_src: u32,
+    start_scan: u32,
+    scan_count: u32,
+});
+
+fields_payload!(StretchDibitsRecord {
+    bounds: rect,
+    x_dest: i32,
+    y_dest: i32,
+    x_src: i32,
+    y_src: i32,
+    cx_src: i32,
+    cy_src: i32,
+    off_bmi_src: u32,
+    cb_bmi_src: u32,
+    off_bits_src: u32,
+    cb_bits_src: u32,
+    usage_src: u32,
+    raster_operation: u32,
+    cx_dest: i32,
+    cy_dest: i32,
+});
+
+fields_payload!(AlphaBlendRecord {
+    bounds: rect,
+    x_dest: i32,
+    y_dest: i32,
+    cx_dest: i32,
+    cy_dest: i32,
+    blend: blend,
+    x_src: i32,
+    y_src: i32,
+    source_transform: xform,
+    background_color: color,
+    usage_src: u32,
+    off_bmi_src: u32,
+    cb_bmi_src: u32,
+    off_bits_src: u32,
+    cb_bits_src: u32,
+    cx_src: i32,
+    cy_src: i32,
+});
+
+fields_payload!(TransparentBltRecord {
+    bounds: rect,
+    x_dest: i32,
+    y_dest: i32,
+    cx_dest: i32,
+    cy_dest: i32,
+    transparent_color: color,
+    x_src: i32,
+    y_src: i32,
+    source_transform: xform,
+    background_color: color,
+    usage_src: u32,
+    off_bmi_src: u32,
+    cb_bmi_src: u32,
+    off_bits_src: u32,
+    cb_bits_src: u32,
+    cx_src: i32,
+    cy_src: i32,
+});
+
 /// One EMF record type the model has a typed layout for.
 ///
 /// The values come from the same table the [`EmfRecord`] enum is built from, so
@@ -1631,6 +3096,8 @@ emf_records! {
     SetStretchBltMode(ModeRecord) => crate::emf::EMR_SETSTRETCHBLTMODE, "EMR_SETSTRETCHBLTMODE";
     /// EMR_SETTEXTALIGN: the text alignment flags.
     SetTextAlign(ModeRecord) => crate::emf::EMR_SETTEXTALIGN, "EMR_SETTEXTALIGN";
+    /// EMR_SETCOLORADJUSTMENT: the colour adjustment values.
+    SetColorAdjustment(ColorAdjustmentRecord) => crate::emf::EMR_SETCOLORADJUSTMENT, "EMR_SETCOLORADJUSTMENT";
     /// EMR_SETTEXTCOLOR: the text foreground colour.
     SetTextColor(ColorRecord) => crate::emf::EMR_SETTEXTCOLOR, "EMR_SETTEXTCOLOR";
     /// EMR_SETBKCOLOR: the background colour.
@@ -1689,10 +3156,14 @@ emf_records! {
     ResizePalette(ResizePaletteRecord) => crate::emf::EMR_RESIZEPALETTE, "EMR_RESIZEPALETTE";
     /// EMR_REALIZEPALETTE: map palette entries to the device palette.
     RealizePalette(EmptyRecord) => crate::emf::EMR_REALIZEPALETTE, "EMR_REALIZEPALETTE";
+    /// EMR_EXTFLOODFILL: fill a region of like-coloured pixels.
+    ExtFloodFill(ExtFloodFillRecord) => crate::emf::EMR_EXTFLOODFILL, "EMR_EXTFLOODFILL";
     /// EMR_LINETO: a line from the current position.
     LineTo(PointRecord) => crate::emf::EMR_LINETO, "EMR_LINETO";
     /// EMR_ARCTO: an elliptical arc that moves the current position.
     ArcTo(ArcRecord) => crate::emf::EMR_ARCTO, "EMR_ARCTO";
+    /// EMR_POLYDRAW: a set of line segments and Bezier curves.
+    PolyDraw(PolyDrawRecord) => crate::emf::EMR_POLYDRAW, "EMR_POLYDRAW";
     /// EMR_SETARCDIRECTION: the direction arcs and rectangles are drawn in.
     SetArcDirection(ModeRecord) => crate::emf::EMR_SETARCDIRECTION, "EMR_SETARCDIRECTION";
     /// EMR_SETMITERLIMIT: the miter length limit, a float that MS-EMF
@@ -1710,10 +3181,12 @@ emf_records! {
     StrokeAndFillPath(RectRecord) => crate::emf::EMR_STROKEANDFILLPATH, "EMR_STROKEANDFILLPATH";
     /// EMR_STROKEPATH: outline an open path.
     StrokePath(RectRecord) => crate::emf::EMR_STROKEPATH, "EMR_STROKEPATH";
-    /// EMR_FLATTENPATH: replace curves in a path with lines.
-    FlattenPath(RectRecord) => crate::emf::EMR_FLATTENPATH, "EMR_FLATTENPATH";
-    /// EMR_WIDENPATH: widen a path to a region.
-    WidenPath(RectRecord) => crate::emf::EMR_WIDENPATH, "EMR_WIDENPATH";
+    /// EMR_FLATTENPATH: replace curves in a path with lines. MS-EMF section
+    /// 2.3.5.5 states that path bracket records carry no parameters.
+    FlattenPath(EmptyRecord) => crate::emf::EMR_FLATTENPATH, "EMR_FLATTENPATH";
+    /// EMR_WIDENPATH: widen a path to a region. MS-EMF section 2.3.5.5 states
+    /// that path bracket records carry no parameters.
+    WidenPath(EmptyRecord) => crate::emf::EMR_WIDENPATH, "EMR_WIDENPATH";
     /// EMR_SELECTCLIPPATH: combine the clipping region with a path.
     SelectClipPath(SelectClipPathRecord) => crate::emf::EMR_SELECTCLIPPATH, "EMR_SELECTCLIPPATH";
     /// EMR_ABORTPATH: discard an open path.
@@ -1728,10 +3201,26 @@ emf_records! {
     InvertRgn(InvertRegionRecord) => crate::emf::EMR_INVERTRGN, "EMR_INVERTRGN";
     /// EMR_PAINTRGN: paint a region with a brush.
     PaintRgn(BrushedRegionRecord) => crate::emf::EMR_PAINTRGN, "EMR_PAINTRGN";
+    /// EMR_EXTSELECTCLIPRGN: combine a region with the clipping region.
+    ExtSelectClipRgn(ExtSelectClipRgnRecord) => crate::emf::EMR_EXTSELECTCLIPRGN, "EMR_EXTSELECTCLIPRGN";
     /// EMR_BITBLT: a block transfer of pixels.
     BitBlt(BitBltRecord) => crate::emf::EMR_BITBLT, "EMR_BITBLT";
     /// EMR_STRETCHBLT: a block transfer that scales the source.
     StretchBlt(StretchBltRecord) => crate::emf::EMR_STRETCHBLT, "EMR_STRETCHBLT";
+    /// EMR_MASKBLT: a block transfer with a colour mask bitmap.
+    MaskBlt(MaskBltRecord) => crate::emf::EMR_MASKBLT, "EMR_MASKBLT";
+    /// EMR_PLGBLT: a block transfer into a parallelogram.
+    PlgBlt(PlgBltRecord) => crate::emf::EMR_PLGBLT, "EMR_PLGBLT";
+    /// EMR_SETDIBITSTODEVICE: device-independent bits to a rectangle.
+    SetDibitsToDevice(SetDibitsToDeviceRecord) => crate::emf::EMR_SETDIBITSTODEVICE, "EMR_SETDIBITSTODEVICE";
+    /// EMR_STRETCHDIBITS: device-independent bits, scaled to fit.
+    StretchDibits(StretchDibitsRecord) => crate::emf::EMR_STRETCHDIBITS, "EMR_STRETCHDIBITS";
+    /// EMR_EXTCREATEFONTINDIRECTW: create a logical font.
+    ExtCreateFontIndirectW(CreateFontIndirectRecord) => crate::emf::EMR_EXTCREATEFONTINDIRECTW, "EMR_EXTCREATEFONTINDIRECTW";
+    /// EMR_EXTTEXTOUTA: draw an 8-bit character string.
+    ExtTextOutA(ExtTextOutRecord) => crate::emf::EMR_EXTTEXTOUTA, "EMR_EXTTEXTOUTA";
+    /// EMR_EXTTEXTOUTW: draw a UTF-16 character string.
+    ExtTextOutW(ExtTextOutRecord) => crate::emf::EMR_EXTTEXTOUTW, "EMR_EXTTEXTOUTW";
     /// EMR_POLYBEZIER16: Bezier curves with 16-bit points.
     PolyBezier16(Points16Record) => crate::emf::EMR_POLYBEZIER16, "EMR_POLYBEZIER16";
     /// EMR_POLYGON16: one closed polygon with 16-bit points.
@@ -1746,14 +3235,63 @@ emf_records! {
     PolyPolyline16(PolyPolygon16Record) => crate::emf::EMR_POLYPOLYLINE16, "EMR_POLYPOLYLINE16";
     /// EMR_POLYPOLYGON16: several closed polygons with 16-bit points.
     PolyPolygon16(PolyPolygon16Record) => crate::emf::EMR_POLYPOLYGON16, "EMR_POLYPOLYGON16";
+    /// EMR_POLYDRAW16: line segments and Bezier curves with 16-bit points.
+    PolyDraw16(PolyDraw16Record) => crate::emf::EMR_POLYDRAW16, "EMR_POLYDRAW16";
     /// EMR_CREATEMONOBRUSH: a monochrome pattern brush.
     CreateMonoBrush(DibBrushRecord) => crate::emf::EMR_CREATEMONOBRUSH, "EMR_CREATEMONOBRUSH";
     /// EMR_CREATEDIBPATTERNBRUSHPT: a pattern brush built from a DIB.
     CreateDibPatternBrushPt(DibBrushRecord) => crate::emf::EMR_CREATEDIBPATTERNBRUSHPT, "EMR_CREATEDIBPATTERNBRUSHPT";
     /// EMR_EXTCREATEPEN: an extended logical pen.
     ExtCreatePen(ExtCreatePenRecord) => crate::emf::EMR_EXTCREATEPEN, "EMR_EXTCREATEPEN";
+    /// EMR_POLYTEXTOUTA: several 8-bit character strings.
+    PolyTextOutA(PolyTextOutRecord) => crate::emf::EMR_POLYTEXTOUTA, "EMR_POLYTEXTOUTA";
+    /// EMR_POLYTEXTOUTW: several UTF-16 character strings.
+    PolyTextOutW(PolyTextOutRecord) => crate::emf::EMR_POLYTEXTOUTW, "EMR_POLYTEXTOUTW";
     /// EMR_SETICMMODE: the image colour management mode.
     SetIcmMode(ModeRecord) => crate::emf::EMR_SETICMMODE, "EMR_SETICMMODE";
+    /// EMR_CREATECOLORSPACE: create a logical colour space from an ASCII name.
+    CreateColorSpace(CreateColorSpaceRecord) => crate::emf::EMR_CREATECOLORSPACE, "EMR_CREATECOLORSPACE";
+    /// EMR_SETCOLORSPACE: make a colour space current.
+    SetColorSpace(HandleRecord) => crate::emf::EMR_SETCOLORSPACE, "EMR_SETCOLORSPACE";
+    /// EMR_DELETECOLORSPACE: free a colour space object.
+    DeleteColorSpace(HandleRecord) => crate::emf::EMR_DELETECOLORSPACE, "EMR_DELETECOLORSPACE";
+    /// EMR_GLSRECORD: a block of OpenGL function data.
+    GlsRecord(GlsRecord) => crate::emf::EMR_GLSRECORD, "EMR_GLSRECORD";
+    /// EMR_GLSBOUNDEDRECORD: OpenGL function data with a bounding rectangle.
+    GlsBoundedRecord(GlsBoundedRecord) => crate::emf::EMR_GLSBOUNDEDRECORD, "EMR_GLSBOUNDEDRECORD";
+    /// EMR_PIXELFORMAT: the pixel format of the playback device.
+    PixelFormat(PixelFormatRecord) => crate::emf::EMR_PIXELFORMAT, "EMR_PIXELFORMAT";
+    /// EMR_DRAWESCAPE: data for a printer driver that draws.
+    DrawEscape(EscapeRecord) => crate::emf::EMR_DRAWESCAPE, "EMR_DRAWESCAPE";
+    /// EMR_EXTESCAPE: data for a printer driver that does not draw.
+    ExtEscape(EscapeRecord) => crate::emf::EMR_EXTESCAPE, "EMR_EXTESCAPE";
+    /// EMR_SMALLTEXTOUT: one string placed by coordinates.
+    SmallTextOut(SmallTextOutRecord) => crate::emf::EMR_SMALLTEXTOUT, "EMR_SMALLTEXTOUT";
+    /// EMR_FORCEUFIMAPPING: map a font to a universal font identifier.
+    ForceUfiMapping(UniversalFontIdRecord) => crate::emf::EMR_FORCEUFIMAPPING, "EMR_FORCEUFIMAPPING";
+    /// EMR_NAMEDESCAPE: data for a named printer driver.
+    NamedEscape(NamedEscapeRecord) => crate::emf::EMR_NAMEDESCAPE, "EMR_NAMEDESCAPE";
+    /// EMR_COLORCORRECTPALETTE: correct a range of palette entries.
+    ColorCorrectPalette(ColorCorrectPaletteRecord) => crate::emf::EMR_COLORCORRECTPALETTE, "EMR_COLORCORRECTPALETTE";
+    /// EMR_SETICMPROFILEA: a colour profile, named in ASCII.
+    SetIcmProfileA(IcmProfileRecord) => crate::emf::EMR_SETICMPROFILEA, "EMR_SETICMPROFILEA";
+    /// EMR_SETICMPROFILEW: a colour profile, named in UTF-16.
+    SetIcmProfileW(IcmProfileRecord) => crate::emf::EMR_SETICMPROFILEW, "EMR_SETICMPROFILEW";
+    /// EMR_ALPHABLEND: a block transfer blended by alpha transparency.
+    AlphaBlend(AlphaBlendRecord) => crate::emf::EMR_ALPHABLEND, "EMR_ALPHABLEND";
     /// EMR_SETLAYOUT: the layout direction.
     SetLayout(ModeRecord) => crate::emf::EMR_SETLAYOUT, "EMR_SETLAYOUT";
+    /// EMR_TRANSPARENTBLT: a block transfer with one transparent colour.
+    TransparentBlt(TransparentBltRecord) => crate::emf::EMR_TRANSPARENTBLT, "EMR_TRANSPARENTBLT";
+    /// EMR_GRADIENTFILL: fill rectangles or triangles with a gradient.
+    GradientFill(GradientFillRecord) => crate::emf::EMR_GRADIENTFILL, "EMR_GRADIENTFILL";
+    /// EMR_SETLINKEDUFIS: the fonts that stand in for one another.
+    SetLinkedUfis(SetLinkedUfisRecord) => crate::emf::EMR_SETLINKEDUFIS, "EMR_SETLINKEDUFIS";
+    /// EMR_SETTEXTJUSTIFICATION: the extra space break characters share.
+    SetTextJustification(TextJustificationRecord) => crate::emf::EMR_SETTEXTJUSTIFICATION, "EMR_SETTEXTJUSTIFICATION";
+    /// EMR_COLORMATCHTOTARGETW: match colours to a target profile.
+    ColorMatchToTargetW(ColorMatchToTargetRecord) => crate::emf::EMR_COLORMATCHTOTARGETW, "EMR_COLORMATCHTOTARGETW";
+    /// EMR_CREATECOLORSPACEW: create a logical colour space from a UTF-16
+    /// name, with an optional profile.
+    CreateColorSpaceW(CreateColorSpaceRecord) => crate::emf::EMR_CREATECOLORSPACEW, "EMR_CREATECOLORSPACEW";
 }

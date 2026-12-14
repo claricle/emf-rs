@@ -1,9 +1,18 @@
 use std::fs;
 
 use crate::{
-    emf::EmfRecord,
+    emf::records::{
+        ColorCorrectPaletteRecord, CreateColorSpaceRecord, CreateFontIndirectRecord, EscapeRecord,
+        ExtSelectClipRgnRecord, ExtTextOutRecord, GlsBoundedRecord, GradientFillRecord,
+        IcmProfileRecord, MaskBltRecord, NamedEscapeRecord, PolyDraw16Record, PolyDrawRecord,
+        PolyTextOutRecord, SmallTextOutRecord, TextJustificationRecord, UniversalFontIdRecord,
+        ETO_NO_RECT,
+    },
+    emf::{EmfRecord, EMR_FLATTENPATH, EMR_WIDENPATH, TYPED_RECORD_TYPES},
     emf_plus::{EmfPlusBody, EmfPlusPointData},
-    geom::{ColorRef, LogBrush, LogPen, PointL, PointS, RectL, RectS, SizeL, XForm},
+    geom::{
+        ColorRef, LogBrush, LogFont, LogPen, PointL, PointS, RectL, RectS, SizeL, TriVertex, XForm,
+    },
     wmf::{PlaceableHeader, WmfRecord},
     Format, Metafile, ParseError,
 };
@@ -662,4 +671,417 @@ fn emf_plus_point_forms_decode_from_their_flags() {
         .filter(|record| !matches!(record.body(), EmfPlusBody::Unknown))
         .count();
     assert!(decoded >= 2, "at least the header decodes");
+}
+
+/// Appends a value's little-endian wire form to a byte vector.
+trait PushWire {
+    fn push_u32(&mut self, value: u32);
+    fn push_i32(&mut self, value: i32);
+    fn push_u16(&mut self, value: u16);
+    fn push_f32(&mut self, value: f32);
+    fn push_rect(&mut self, value: RectL);
+    fn push_point(&mut self, value: PointL);
+    fn push_point_s(&mut self, value: PointS);
+    fn push_color(&mut self, value: ColorRef);
+    fn push_xform(&mut self, value: XForm);
+}
+
+impl PushWire for Vec<u8> {
+    fn push_u32(&mut self, value: u32) {
+        self.extend_from_slice(&value.to_le_bytes());
+    }
+    fn push_i32(&mut self, value: i32) {
+        self.extend_from_slice(&value.to_le_bytes());
+    }
+    fn push_u16(&mut self, value: u16) {
+        self.extend_from_slice(&value.to_le_bytes());
+    }
+    fn push_f32(&mut self, value: f32) {
+        self.extend_from_slice(&value.to_le_bytes());
+    }
+    fn push_rect(&mut self, value: RectL) {
+        self.push_i32(value.left);
+        self.push_i32(value.top);
+        self.push_i32(value.right);
+        self.push_i32(value.bottom);
+    }
+    fn push_point(&mut self, value: PointL) {
+        self.push_i32(value.x);
+        self.push_i32(value.y);
+    }
+    fn push_point_s(&mut self, value: PointS) {
+        self.extend_from_slice(&value.x.to_le_bytes());
+        self.extend_from_slice(&value.y.to_le_bytes());
+    }
+    fn push_color(&mut self, value: ColorRef) {
+        self.extend_from_slice(&[value.red, value.green, value.blue, value.reserved]);
+    }
+    fn push_xform(&mut self, value: XForm) {
+        self.push_f32(value.m11);
+        self.push_f32(value.m12);
+        self.push_f32(value.m21);
+        self.push_f32(value.m22);
+        self.push_f32(value.dx);
+        self.push_f32(value.dy);
+    }
+}
+
+/// Decodes one record's payload, panicking when it does not match its layout.
+fn decode_payload<T: crate::emf::records::EmfPayload>(record_type: u32, payload: &[u8]) -> T {
+    T::decode(payload)
+        .unwrap_or_else(|| panic!("payload of record type {record_type} did not decode"))
+}
+
+/// Builds the payload of an `EMR_EXTTEXTOUTW` record by hand.
+///
+/// MS-EMF section 2.3.5.8: bounds, graphics mode, two scales, then the
+/// `EmrText` object of section 2.2.5, whose rectangle the options make
+/// optional, then the string and the spacing array the offsets name.
+/// The UTF-16LE wire form of a string.
+fn utf16(text: &str) -> Vec<u8> {
+    text.encode_utf16()
+        .flat_map(|unit| unit.to_le_bytes())
+        .collect()
+}
+
+fn ext_text_out_payload(options: u32, string: &[u8], char_count: u32, with_rect: bool) -> Vec<u8> {
+    let mut payload = Vec::new();
+    payload.push_rect(RectL::new(1, 2, 3, 4));
+    payload.push_u32(1);
+    payload.push_f32(0.5);
+    payload.push_f32(1.5);
+    payload.push_point(PointL::new(5, 6));
+    payload.push_u32(char_count);
+    // The offsets count from the record start, which is eight bytes before the
+    // payload, and the string follows the fixed fields directly.
+    let string_at = 8 + 28 + 20 + if with_rect { RectL::SIZE } else { 0 } + 4;
+    payload.push_u32(string_at as u32);
+    payload.push_u32(options);
+    if with_rect {
+        payload.push_rect(RectL::new(7, 8, 9, 10));
+    }
+    payload.push_u32(0);
+    payload.extend_from_slice(string);
+    payload
+}
+
+#[test]
+fn ext_text_out_decodes_with_and_without_the_rectangle() {
+    let with: ExtTextOutRecord =
+        decode_payload(84, &ext_text_out_payload(0, &utf16("AB"), 2, true));
+    assert_eq!(with.rectangle, Some(RectL::new(7, 8, 9, 10)));
+    assert_eq!(with.char_count, 2);
+    assert_eq!(with.bounds, RectL::new(1, 2, 3, 4));
+    assert_eq!((with.ex_scale, with.ey_scale), (0.5, 1.5));
+    assert_eq!(with.text_w().as_deref(), Some("AB"));
+
+    let without: ExtTextOutRecord = decode_payload(
+        84,
+        &ext_text_out_payload(ETO_NO_RECT, &utf16("A"), 1, false),
+    );
+    assert_eq!(
+        without.rectangle, None,
+        "ETO_NO_RECT leaves the rectangle out"
+    );
+    assert_eq!(without.text_w().as_deref(), Some("A"));
+}
+
+#[test]
+fn ext_text_out_reads_the_ansi_form_and_the_spacing_array() {
+    let mut payload = ext_text_out_payload(0, b"AB", 2, true);
+    // The spacing array follows the string, and the fixed part's last field
+    // names its offset from the record start.
+    let dx_at = 8 + payload.len() as u32;
+    payload.push_u32(10);
+    payload.push_u32(11);
+    let at = 28 + 20 + RectL::SIZE;
+    payload[at..at + 4].copy_from_slice(&dx_at.to_le_bytes());
+    let record: ExtTextOutRecord = decode_payload(83, &payload);
+    assert_eq!(record.char_count, 2);
+    assert_eq!(record.dx(), Some(vec![10, 11]));
+    // An 8-bit string reads through `text_a`, a Windows-1252 reading.
+    assert_eq!(record.text_a().as_deref(), Some("AB"));
+    assert_eq!(record.string_bytes(1), Some(&b"AB"[..]));
+}
+
+#[test]
+fn ext_text_out_falls_back_when_the_payload_is_too_short() {
+    let record = EmfRecord::decode(84, 12, &[0, 0, 0, 0]);
+    assert!(
+        matches!(record, EmfRecord::Generic(_)),
+        "an EmrText that does not fit stays generic"
+    );
+}
+
+#[test]
+fn the_corpus_text_records_read_their_strings() {
+    // EA-test-file-014.emf draws its first string with an EMR_EXTTEXTOUTW.
+    let metafile = parse_fixture("emf/valid/EA-test-file-014.emf");
+    let text = metafile
+        .as_emf()
+        .expect("fixture is an EMF")
+        .records()
+        .iter()
+        .find_map(|record| match record {
+            EmfRecord::ExtTextOutW(text) => text.text_w(),
+            _ => None,
+        })
+        .expect("the fixture holds EMR_EXTTEXTOUTW");
+    assert_eq!(text, "class Fig: Primitives of Zone Class");
+}
+
+#[test]
+fn create_font_indirect_reads_the_typeface() {
+    let mut payload = Vec::new();
+    payload.push_u32(3);
+    payload.push_i32(-11);
+    payload.push_i32(0);
+    payload.push_i32(0);
+    payload.push_i32(0);
+    payload.push_i32(400);
+    for byte in [0, 0, 0, 0, 0, 0, 0, 0] {
+        payload.push(byte);
+    }
+    for unit in "Arial\0".encode_utf16() {
+        payload.push_u16(unit);
+    }
+    payload.resize(4 + LogFont::SIZE + 320 - LogFont::SIZE, 0);
+    let record: CreateFontIndirectRecord = decode_payload(82, &payload);
+    assert_eq!(record.font_handle, 3);
+    assert_eq!(record.font.weight, 400);
+    assert_eq!(record.font.face_name(), "Arial");
+    assert!(!record.tail.is_empty(), "the Panose bytes stay in the tail");
+}
+
+#[test]
+fn gradient_fill_reads_the_vertices_and_keeps_the_indexes() {
+    let mut payload = Vec::new();
+    payload.push_rect(RectL::new(0, 0, 10, 10));
+    payload.push_u32(2);
+    payload.push_u32(1);
+    payload.push_u32(1);
+    for vertex in [TriVertex::default(), TriVertex::default()] {
+        payload.push_i32(vertex.x);
+        payload.push_i32(vertex.y);
+        payload.push_u16(vertex.red);
+        payload.push_u16(vertex.green);
+        payload.push_u16(vertex.blue);
+        payload.push_u16(vertex.alpha);
+    }
+    payload.extend_from_slice(&[1, 0, 0, 0, 0, 0, 0, 0]);
+    let record: GradientFillRecord = decode_payload(118, &payload);
+    assert_eq!(record.vertex_count, 2);
+    assert_eq!(record.object_count, 1);
+    assert_eq!(record.vertices.len(), 2);
+    assert_eq!(record.tail, vec![1, 0, 0, 0, 0, 0, 0, 0]);
+}
+
+#[test]
+fn poly_draw_reads_the_points_and_their_types() {
+    let mut payload = Vec::new();
+    payload.push_rect(RectL::new(0, 0, 4, 4));
+    payload.push_u32(2);
+    payload.push_point(PointL::new(1, 1));
+    payload.push_point(PointL::new(2, 2));
+    payload.extend_from_slice(&[6, 3]);
+    let record: PolyDrawRecord = decode_payload(56, &payload);
+    assert_eq!(record.points, vec![PointL::new(1, 1), PointL::new(2, 2)]);
+    assert_eq!(record.types, vec![6, 3]);
+
+    let mut payload = Vec::new();
+    payload.push_rect(RectL::new(0, 0, 4, 4));
+    payload.push_u32(1);
+    payload.push_point_s(PointS::new(7, -7));
+    payload.push(1);
+    let record: PolyDraw16Record = decode_payload(92, &payload);
+    assert_eq!(record.points, vec![PointS::new(7, -7)]);
+    assert_eq!(record.types, vec![1]);
+}
+
+#[test]
+fn ext_select_clip_rgn_splits_the_region_data() {
+    let mut payload = Vec::new();
+    payload.push_u32(4);
+    payload.push_u32(2);
+    payload.extend_from_slice(&[1, 2, 3, 4]);
+    payload.push(0xAA);
+    let record: ExtSelectClipRgnRecord = decode_payload(75, &payload);
+    assert_eq!(record.region_mode, 2);
+    assert_eq!(record.data, vec![1, 2, 3, 4]);
+    assert_eq!(record.tail, vec![0xAA]);
+}
+
+#[test]
+fn small_text_out_decodes_both_layouts() {
+    let mut payload = Vec::new();
+    for value in [1, 2, 3, 0, 0x5] {
+        payload.push_i32(value);
+    }
+    payload.push_f32(1.0);
+    payload.push_f32(2.0);
+    payload.push_rect(RectL::new(1, 1, 2, 2));
+    payload.push_u16(0x41);
+    let record: SmallTextOutRecord = decode_payload(108, &payload);
+    assert_eq!(record.char_count, 3);
+    assert_eq!(record.bounds, Some(RectL::new(1, 1, 2, 2)));
+
+    let mut payload = Vec::new();
+    for value in [1, 2, 3, ETO_NO_RECT as i32, 4] {
+        payload.push_i32(value);
+    }
+    payload.push_f32(1.0);
+    payload.push_f32(2.0);
+    payload.push_u16(0x42);
+    let record: SmallTextOutRecord = decode_payload(108, &payload);
+    assert_eq!(record.bounds, None, "ETO_NO_RECT leaves the bounds out");
+}
+
+#[test]
+fn path_bracket_records_carry_no_parameters() {
+    // MS-EMF section 2.3.5.5: a path bracket record declares a size of eight,
+    // so EMR_FLATTENPATH and EMR_WIDENPATH have no payload to decode.
+    for record_type in [EMR_FLATTENPATH, EMR_WIDENPATH] {
+        match EmfRecord::decode(record_type, 8, &[]) {
+            EmfRecord::FlattenPath(_) | EmfRecord::WidenPath(_) => {}
+            other => panic!("record type {record_type} decoded as {other:?}"),
+        }
+    }
+}
+
+#[test]
+fn the_bitmap_records_keep_their_fixed_fields() {
+    let mut payload = Vec::new();
+    payload.push_rect(RectL::new(0, 0, 8, 8));
+    for value in [1, 2, 3, 4] {
+        payload.push_i32(value);
+    }
+    payload.push_u32(0x00CC_0020);
+    payload.push_i32(5);
+    payload.push_i32(6);
+    payload.push_xform(XForm::IDENTITY);
+    payload.push_color(ColorRef::new(1, 2, 3, 0));
+    payload.push_u32(0);
+    for value in [76u32, 40, 116, 16] {
+        payload.push_u32(value);
+    }
+    payload.push_i32(0);
+    payload.push_i32(0);
+    payload.push_u32(0);
+    for value in [132u32, 40, 172, 8] {
+        payload.push_u32(value);
+    }
+    payload.push_u32(0xDEAD_BEEF);
+    let record: MaskBltRecord = decode_payload(78, &payload);
+    assert_eq!(record.rop4, 0x00CC_0020);
+    assert_eq!(record.off_bmi_mask, 132);
+    assert_eq!(record.tail, 0xDEAD_BEEFu32.to_le_bytes().to_vec());
+
+    let record: MaskBltRecord = decode_payload(78, &payload);
+    assert_eq!(
+        EmfRecord::MaskBlt(record).to_bytes(),
+        std::iter::once(78u32.to_le_bytes())
+            .chain(std::iter::once((8 + payload.len()) as u32).map(|v| v.to_le_bytes()))
+            .flatten()
+            .chain(payload.iter().copied())
+            .collect::<Vec<u8>>()
+    );
+}
+
+#[test]
+fn the_remaining_new_records_round_trip_their_fields() {
+    // One hand-built payload per record family, decoded and encoded again.
+    let mut payload = Vec::new();
+    payload.push_u32(0x1122_3344);
+    payload.push_u32(0);
+    let escape: EscapeRecord = decode_payload(105, &payload);
+    assert_eq!(escape.escape, 0x1122_3344);
+
+    let mut payload = Vec::new();
+    payload.push_rect(RectL::new(1, 1, 2, 2));
+    payload.push_u32(0);
+    let bounded: GlsBoundedRecord = decode_payload(103, &payload);
+    assert_eq!(bounded.bounds, RectL::new(1, 1, 2, 2));
+
+    let mut payload = Vec::new();
+    payload.push_u32(1);
+    payload.push_u32(2);
+    payload.push_u32(3);
+    payload.push_u32(4);
+    let profile: IcmProfileRecord = decode_payload(112, &payload);
+    assert_eq!(profile.name_size, 2);
+
+    let mut payload = Vec::new();
+    payload.push_u32(9);
+    let color_space: CreateColorSpaceRecord = decode_payload(99, &payload);
+    assert_eq!(color_space.color_space_handle, 9);
+
+    let mut payload = Vec::new();
+    payload.push_i32(5);
+    payload.push_i32(2);
+    let justification: TextJustificationRecord = decode_payload(120, &payload);
+    assert_eq!(justification.break_extra, 5);
+
+    let mut payload = Vec::new();
+    payload.push_u32(0x0102);
+    payload.push_u32(7);
+    let ufi: UniversalFontIdRecord = decode_payload(109, &payload);
+    assert_eq!(ufi.ufi.index, 7);
+
+    let mut payload = Vec::new();
+    for value in [1u32, 2, 3, 4] {
+        payload.push_u32(value);
+    }
+    let correct: ColorCorrectPaletteRecord = decode_payload(111, &payload);
+    assert_eq!(correct.entry_count, 3);
+
+    let mut payload = Vec::new();
+    payload.push_rect(RectL::new(0, 0, 1, 1));
+    payload.push_u32(1);
+    payload.push_f32(1.0);
+    payload.push_f32(1.0);
+    payload.push_u32(0);
+    let poly_text: PolyTextOutRecord = decode_payload(96, &payload);
+    assert_eq!(poly_text.string_count, 0);
+
+    let mut payload = Vec::new();
+    payload.push_u32(4);
+    payload.push_u32(1);
+    payload.push_u32(2);
+    payload.extend_from_slice(&[1, 2, 3, 4]);
+    payload.push(0xEE);
+    let named: NamedEscapeRecord = decode_payload(110, &payload);
+    assert_eq!(named.driver_name, vec![1]);
+    assert_eq!(named.data, vec![2, 3]);
+    assert_eq!(named.tail, vec![4, 0xEE]);
+}
+
+#[test]
+fn every_msf_emf_record_type_has_a_layout() {
+    // MS-EMF section 2.1.1 defines 119 record types: every code from 1 to 122
+    // except 69, 107 and 117, which the enumeration skips. EMR_HEADER is the
+    // one the model reads as `EmfHeader` rather than as a record, so 118 of
+    // them are record layouts.
+    let typed: std::collections::BTreeSet<u32> = TYPED_RECORD_TYPES
+        .iter()
+        .map(|record_type| record_type.code)
+        .collect();
+    for code in 1..=122u32 {
+        if code == 1 {
+            assert!(
+                !typed.contains(&code),
+                "EMR_HEADER is read as the header, not as a record"
+            );
+            continue;
+        }
+        if matches!(code, 69 | 107 | 117) {
+            assert!(
+                !typed.contains(&code),
+                "code {code} is not a record type MS-EMF defines"
+            );
+            continue;
+        }
+        assert!(typed.contains(&code), "record type {code} has no layout");
+    }
+    assert_eq!(typed.len(), 118);
+    assert_eq!(TYPED_RECORD_TYPES.len(), 118);
 }

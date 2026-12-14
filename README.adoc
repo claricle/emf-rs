@@ -30,12 +30,19 @@ Formats, and how far each one is read:
 
 Typed records, meaning records whose payload is decoded into named fields:
 
-* 83 EMF record types, from 35 payload shapes: the polyline and polygon family
-  in both 32-bit and 16-bit coordinates, `MOVETOEX`/`LINETO`, the rectangle,
-  ellipse, arc and pie records, the clipping and path-bracket records, the
-  object-creation records (`CREATEPEN`, `CREATEBRUSHINDIRECT`, `EXTCREATEPEN`,
-  the two DIB brushes, the palette records), the state and transform records,
-  `BITBLT` and `STRETCHBLT` (fixed fields only), `COMMENT`, and `EOF`.
+* 118 EMF record types, which is every record type MS-EMF section 2.1.1 defines
+  apart from `EMR_HEADER`, the record the header is read as: the polyline and
+  polygon family in both 32-bit and 16-bit coordinates, `MOVETOEX`/`LINETO`, the
+  rectangle, ellipse, arc and pie records, the clipping and path-bracket records,
+  the object-creation records (`CREATEPEN`, `CREATEBRUSHINDIRECT`, `EXTCREATEPEN`,
+  the two DIB brushes, `EXTCREATEFONTINDIRECTW` with the typeface it names, the
+  palette records), the state and transform records, the whole block-transfer
+  family (`BITBLT`, `STRETCHBLT`, `MASKBLT`, `PLGBLT`, `SETDIBITSTODEVICE`,
+  `STRETCHDIBITS`, `TRANSPARENTBLT`, `ALPHABLEND` — fixed fields only), the text
+  records (`EXTTEXTOUTA`/`W` with the string and the character spacing their
+  offsets name, `POLYTEXTOUTA`/`W`, `SMALLTEXTOUT`, `SETTEXTJUSTIFICATION`), the
+  escape records, the OpenGL, colour-space and image-colour-management records,
+  `GRADIENTFILL`, `POLYDRAW` in both coordinate forms, `COMMENT`, and `EOF`.
 * 24 WMF record types: `POLYGON`, `POLYLINE`, `POLYPOLYGON`, `RECTANGLE`,
   `ELLIPSE`, `ROUNDRECT`, `INTERSECTCLIPRECT`, `MOVETO`, `LINETO`,
   `SETPIXEL`, `SETBKCOLOR`, the four mode records, `SELECTOBJECT`,
@@ -48,9 +55,12 @@ Typed records, meaning records whose payload is decoded into named fields:
 Every other record type, and any record whose payload does not match the layout
 its type calls for, is kept as a generic record with its type, size and payload
 bytes intact, so it still round-trips. Across the emf gem's whole corpus of 221
-valid files, 4.05% of 1 019 781 EMF records take that path: text output, escape,
-OpenGL, colour-space and mask-transfer records, none of which this crate
-decodes yet.
+valid files, 9 of 1 019 781 EMF records take that path: four whose type codes
+MS-EMF does not define, and five whose payloads are truncated below their
+layout in deliberately corrupted files. WMF and EMF+ are where the generic path
+still carries real content — the 45 WMF record types this crate has no layout
+for yet, and the EMF+ state, transform, clipping, text and image records plus
+the object table, of which 9 307 of 10 676 corpus records stay undecoded.
 
 Error behaviour: framing is strict, payloads are not. A truncated record, a size
 below the record header, an EMF or EMF+ size that is not a multiple of four, a
@@ -61,8 +71,14 @@ rejects them. No input path panics: all reads are bounds-checked, array
 allocations are bounded by the bytes that are actually present, and size
 arithmetic is checked.
 
-Not implemented: text, escape, OpenGL and colour-space record payloads, bitmap
-and region-data decoding beyond the record fields, and any rendering.
+`cargo run --example receipts` measures all of this rather than asserting it: it
+reports the typed record types per vocabulary, counted from the registries the
+decoders are built from, and what every file of a corpus does under the parser.
+`--corpus DIR` measures a corpus other than the one this repository holds.
+
+Not implemented: the remaining 45 WMF record types, the EMF+ record types listed
+above, bitmap and region-data decoding beyond the record fields, and any
+rendering.
 
 == Plan
 
