@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Metafile record coverage",
+  "description": "Aggregated counts for a list of parsed metafiles. Emit every spec-defined type, even if unseen, plus encountered unknown codes. Rows are ordered by format (wmf, emf, emfplus), then numeric type, with one row per format/type pair. EMF headers and all EOF records count; WMF headers have no type code and do not. Embedded EMF+ records count separately from their containing EMF comments. Total occurrences are decoded + generic; both zero means never seen.",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["format", "type", "name", "decoded", "generic"],
+    "properties": {
+      "format": {
+        "type": "string",
+        "enum": ["wmf", "emf", "emfplus"]
+      },
+      "type": {
+        "description": "Unsigned wire type code, as a decimal integer. WMF retains the full function code, including noncanonical high bytes, as a separate row.",
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 4294967295
+      },
+      "name": {
+        "description": "RecordType enumeration name from MS-WMF, MS-EMF or MS-EMFPLUS; UNKNOWN for unrecognized codes. WMF names use the low function byte, except EOF must have code zero.",
+        "type": "string",
+        "minLength": 1
+      },
+      "decoded": {
+        "description": "Occurrences actually decoded into fields, including records with an empty defined payload.",
+        "type": "integer",
+        "minimum": 0
+      },
+      "generic": {
+        "description": "Occurrences retained without a decoded payload, including known types whose payload failed to decode.",
+        "type": "integer",
+        "minimum": 0
+      }
+    }
+  }
+}
