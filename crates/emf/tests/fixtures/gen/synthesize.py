@@ -186,7 +186,7 @@ def build_wmf(placeable):
     records = b"".join(body)
     total_words = 9 + len(records) // 2
     max_record = max(len(record) // 2 for record in body)
-    data = wmf_header(2 if placeable else 1, total_words, 1, max_record) + records
+    data = wmf_header(2 if placeable else 1, total_words, 2, max_record) + records
     if placeable:
         data = wmf_placeable() + data
     return data
@@ -197,7 +197,7 @@ def build_wmf_bad_checksum():
     records = b"".join(body)
     total_words = 9 + len(records) // 2
     max_record = max(len(record) // 2 for record in body)
-    return (wmf_placeable(checksum=0x1234) + wmf_header(2, total_words, 1, max_record) +
+    return (wmf_placeable(checksum=0x1234) + wmf_header(2, total_words, 2, max_record) +
             records)
 
 
