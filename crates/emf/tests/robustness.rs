@@ -50,6 +50,7 @@ impl Lcg {
     }
 }
 
+#[cfg_attr(miri, ignore)]
 #[test]
 fn every_prefix_of_every_fixture_parses_or_reports_an_error() {
     let mut prefixes = 0usize;
@@ -95,6 +96,7 @@ fn every_prefix_of_every_fixture_parses_or_reports_an_error() {
     assert!(rejected > 1_000, "{rejected} prefixes were rejected");
 }
 
+#[cfg_attr(miri, ignore)]
 #[test]
 fn random_single_byte_mutations_never_panic() {
     let mut checked = 0usize;
@@ -128,6 +130,7 @@ fn random_single_byte_mutations_never_panic() {
     );
 }
 
+#[cfg_attr(miri, ignore)]
 #[test]
 fn random_splice_mutations_never_panic() {
     let mut checked = 0usize;

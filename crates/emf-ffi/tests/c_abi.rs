@@ -101,6 +101,7 @@ fn a_real_emf_fixture_round_trips_through_the_abi() {
 }
 
 #[test]
+#[cfg_attr(miri, ignore)] // Bulk corpus traversal; the focused ABI tests still run.
 fn every_fixture_round_trips_through_the_abi() {
     for path in [
         "emf/valid/test-027.emf",
