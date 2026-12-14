@@ -36,6 +36,31 @@ fn parse_quietly(bytes: &[u8]) -> Result<Metafile, ParseError> {
     std::panic::catch_unwind(|| emf::parse(bytes)).expect("the parser must not panic")
 }
 
+#[test]
+fn saved_fuzz_regressions_never_panic() {
+    fn replay(directory: &Path) {
+        for entry in fs::read_dir(directory).expect("cannot read fuzz regressions") {
+            let path = entry.expect("cannot read regression entry").path();
+            if path.is_dir() {
+                replay(&path);
+            } else if path.file_name().unwrap() != ".keep" {
+                let bytes = fs::read(&path).expect("cannot read regression input");
+                let result = std::panic::catch_unwind(|| {
+                    if let Ok(document) = emf::parse(&bytes) {
+                        let _ = document.to_bytes();
+                    }
+                    if let Ok(document) = emf::parse_exact(&bytes) {
+                        assert_eq!(document.to_bytes(), bytes);
+                    }
+                });
+                assert!(result.is_ok(), "regression {} panicked", path.display());
+            }
+        }
+    }
+
+    replay(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fuzz/regressions"));
+}
+
 /// A 32-bit linear congruential generator: reproducible on every platform.
 struct Lcg(u32);
 
@@ -50,6 +75,7 @@ impl Lcg {
     }
 }
 
+#[cfg_attr(miri, ignore)]
 #[test]
 fn every_prefix_of_every_fixture_parses_or_reports_an_error() {
     let mut prefixes = 0usize;
@@ -95,6 +121,7 @@ fn every_prefix_of_every_fixture_parses_or_reports_an_error() {
     assert!(rejected > 1_000, "{rejected} prefixes were rejected");
 }
 
+#[cfg_attr(miri, ignore)]
 #[test]
 fn random_single_byte_mutations_never_panic() {
     let mut checked = 0usize;
@@ -128,6 +155,7 @@ fn random_single_byte_mutations_never_panic() {
     );
 }
 
+#[cfg_attr(miri, ignore)]
 #[test]
 fn random_splice_mutations_never_panic() {
     let mut checked = 0usize;

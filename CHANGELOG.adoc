@@ -1,0 +1,44 @@
+= Changelog
+:toc:
+
+All notable changes to emf-rs are recorded here. The format follows
+https://keepachangelog.com/en/1.1.0/[Keep a Changelog]; the versioning rules are
+in link:docs/semver.adoc[docs/semver.adoc].
+
+No release has been published yet; the workspace version is still `0.1.0`.
+
+== Unreleased
+
+=== Added
+
+* Workspace scaffold with two crates: `emf` (the parser) and `emf-ffi` (the C ABI
+  for the emf gem's native binding). The parser crate was first named `emf-core`
+  and renamed to `emf`.
+* Parser: reads and writes WMF (placeable and standard), EMF and EMF+ records.
+  `emf::parse` detects the format; `parse_exact` also rejects bytes after the EOF
+  record. Both formats serialize back to the bytes they were parsed from.
+* Typed records for every record type MS-EMF defines apart from `EMR_HEADER`
+  (118 EMF types), 24 WMF types and 16 EMF+ types. Other records stay generic and
+  still round-trip.
+* `emf-ffi`: C ABI over the parser (parse, record count/type/size/payload,
+  serialize, free, last-error message, library version).
+* Measured correctness receipts (`cargo run --example receipts`) and a record
+  coverage report checked against the shared `docs/coverage-schema.json`.
+* Conformance against the shared `emf-testsuite` corpus; the receipts manifest
+  gates every fixture.
+* CI: format, clippy and test jobs, the full platform matrix (including
+  `macos-15-intel` for x86_64 macOS), a receipts job, and a release workflow.
+* Fuzzing: a `fuzz` crate with a `parse_records` target for the document entry
+  point, and a fuzz workflow.
+* BSD 3-Clause license.
+
+=== Changed
+
+* The crate `emf-core` is now `emf`.
+* Relicensed under BSD 3-Clause.
+
+=== Fixed
+
+* `emf-ffi`: the empty last-error message is kept alive, so a caller reading it
+  after a call that succeeded never sees a dangling pointer.
+* The fuzz target calls `emf::parse` after the crate rename.

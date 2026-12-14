@@ -1,0 +1,154 @@
+name: Qualification
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release version to qualify (for example 0.1.0)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate report version
+        env:
+          VERSION: ${{ inputs.version }}
+        shell: bash
+        run: |
+          if [[ ! "$VERSION" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?(\+[A-Za-z0-9.-]+)?$ ]]; then
+            echo 'Version must be a release version such as 0.1.0 or v0.1.0-rc.1' >&2
+            exit 1
+          fi
+
+  qualify:
+    needs: validate
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+          - os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+          - os: macos-latest
+            target: aarch64-apple-darwin
+          - os: macos-15-intel
+            target: x86_64-apple-darwin
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: claricle/emf-testsuite
+          path: emf-testsuite
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - name: Record toolchain and OS
+        id: environment
+        run: |
+          mkdir -p qualification
+          rustc -Vv > qualification/environment.txt
+          python -c 'import platform; print(platform.platform())' >> qualification/environment.txt
+          git -C emf-testsuite rev-parse HEAD >> qualification/environment.txt
+      - name: Workspace tests
+        id: tests
+        if: ${{ !cancelled() }}
+        run: cargo test --workspace --target ${{ matrix.target }}
+      - name: FFI release build
+        id: ffi
+        if: ${{ !cancelled() }}
+        run: cargo build --release -p emf-ffi --target ${{ matrix.target }}
+      - name: C ABI tests
+        id: abi
+        if: ${{ !cancelled() }}
+        run: cargo test -p emf-ffi --test c_abi --target ${{ matrix.target }}
+      - name: Write target report
+        if: always()
+        env:
+          TARGET: ${{ matrix.target }}
+          RUNNER_LABEL: ${{ matrix.os }}
+          ENVIRONMENT: ${{ steps.environment.outcome }}
+          TESTS: ${{ steps.tests.outcome }}
+          FFI: ${{ steps.ffi.outcome }}
+          ABI: ${{ steps.abi.outcome }}
+        run: |
+          mkdir -p qualification
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          root = Path('qualification')
+          environment = root / 'environment.txt'
+          details = environment.read_text() if environment.exists() else 'Environment unavailable'
+          target = os.environ['TARGET']
+          text = f"## {target} ({os.environ['RUNNER_LABEL']})\n\n"
+          text += '| Check | Outcome |\n| --- | --- |\n'
+          for label, key in [('Environment capture', 'ENVIRONMENT'), ('Workspace tests', 'TESTS'),
+                             ('FFI release build', 'FFI'), ('C ABI tests', 'ABI')]:
+              text += f"| {label} | {os.environ[key]} |\n"
+          text += '| Fuzz | Not run |\n| Sanitizers | Not run |\n\n'
+          text += 'rustc, OS, and emf-testsuite commit:\n\n```text\n' + details + '\n```\n'
+          (root / f'{target}.md').write_text(text)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qualification-target-${{ matrix.target }}
+          path: qualification/*.md
+          if-no-files-found: error
+
+  report:
+    needs: [validate, qualify]
+    if: ${{ always() && needs.validate.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: qualification-target-*
+          path: qualification
+          merge-multiple: true
+      - name: Assemble release report
+        if: always()
+        env:
+          VERSION: ${{ inputs.version }}
+          MATRIX_RESULT: ${{ needs.qualify.result }}
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          root = Path('qualification')
+          targets = ['x86_64-unknown-linux-gnu', 'aarch64-unknown-linux-gnu',
+                     'aarch64-apple-darwin', 'x86_64-apple-darwin', 'x86_64-pc-windows-msvc']
+          version = os.environ['VERSION']
+          run = f"{os.environ['GITHUB_SERVER_URL']}/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
+          text = f'# Qualification: {version}\n\n'
+          text += f"Commit: {os.environ['GITHUB_SHA']}\n\nRun: {run}\n\n"
+          text += f"Attempt: {os.environ['GITHUB_RUN_ATTEMPT']}\n\nMatrix result: {os.environ['MATRIX_RESULT']}\n\n"
+          text += 'Version is a report label; the selected workflow ref is the code tested.\n\n'
+          text += 'Fuzz and sanitizers are not run by this workflow.\n\n'
+          for target in targets:
+              path = root / f'{target}.md'
+              text += path.read_text() if path.exists() else f'## {target}\n\nMISSING: no target report was uploaded; this target is not qualified.\n'
+              text += '\n'
+          Path(f'qualification-{version}.md').write_text(text)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qualification-${{ inputs.version }}.md
+          path: qualification-${{ inputs.version }}.md
+          if-no-files-found: error
