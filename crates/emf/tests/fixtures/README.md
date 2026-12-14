@@ -79,3 +79,42 @@ corpus:
 | `wmf-bad-version.wmf` | Version is 0x0500. |
 | `wmf-bad-metafile-type.wmf` | Type is 3. |
 | `wmf-standard-bad-header-size.wmf` | The same broken header without a placeable key, so nothing identifies the format. |
+
+## `golden/` — Ruby serializer output
+
+[`gen/ruby_golden.rb`](gen/ruby_golden.rb) parses each file in `emf/valid/`
+and `wmf/valid/` and the five valid synthetic files listed above with
+`Emf::Backend.parse`, then writes `Emf::Backend.serialize` output. It forces
+`EMF_BACKEND=ruby` and checks the resolved backend, so a native extension cannot
+accidentally provide the oracle. The generator pins the `emf` gem to **0.2.1**;
+the reference generation used Ruby **3.4.8**.
+
+```sh
+gem install emf -v 0.2.1
+EMF_BACKEND=ruby ruby crates/emf/tests/fixtures/gen/ruby_golden.rb
+cargo test -p emf --test serialize_parity
+```
+
+Goldens mirror the input paths inside `golden/`, appending `.ruby.bin` (for
+example, `golden/emf/valid/test-023.emf.ruby.bin`). They are generated files:
+commit the generator's output, never hand-edit them. Regeneration is
+deterministic. The generator reports every Ruby parse/serialize failure and
+exits unsuccessfully if any fixture fails; it never substitutes the input
+bytes for serializer output. Cargo reads the committed goldens and does not
+require Ruby or the gem. Adding a real valid fixture automatically requires
+its golden; adding a valid synthetic fixture also requires adding its name to
+the generator and `serialize_parity.rs`.
+
+Known deviation, pending a maintainer's decision: for
+`synth/placeable-bad-checksum.wmf`, Ruby's `Wmf::Serializer.serialize_placeable`
+recomputes the placeable checksum (`0x1234` becomes `0x52a9` at bytes 20–21).
+Rust deliberately preserves the input checksum. The parity test checks that
+these are the **only** differing bytes; it does not skip this fixture or ignore
+other differences. No Rust writer behavior is changed to normalize input.
+
+Current generation blocker: the three valid synthetic WMFs declare one object
+slot but create both a pen and a brush. Ruby 0.2.1 rejects them with
+`WMF object table capacity exceeded` (offset 56 for placeable files, 34 for the
+standard file). Their goldens cannot be generated until `gen/synthesize.py`
+and its generated fixtures declare the correct capacity. The parity tests
+require those goldens and fail while they are missing.
