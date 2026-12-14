@@ -1,0 +1,50 @@
+= Release qualification
+
+The `Qualification` workflow (`.github/workflows/qualify.yml`) runs only through
+`workflow_dispatch`. Select the branch or commit to qualify and supply a release
+version such as `0.1.0` or `v0.1.0-rc.1`. The version labels the report; it does not
+select a tag or verify the Cargo package version. The report records the tested
+commit and the workflow run URL.
+
+== Checks
+
+The matrix uses the same runners and targets as `release.yml`:
+
+[cols="1,1",options="header"]
+|===
+|Runner |Target
+|ubuntu-latest |x86_64-unknown-linux-gnu
+|ubuntu-24.04-arm |aarch64-unknown-linux-gnu
+|macos-latest |aarch64-apple-darwin
+|macos-15-intel |x86_64-apple-darwin
+|windows-latest |x86_64-pc-windows-msvc
+|===
+
+Each target runs `cargo test --workspace --target <target>`,
+`cargo build --release -p emf-ffi --target <target>`, and
+`cargo test -p emf-ffi --test c_abi --target <target>` with stable Rust.
+The explicit C ABI check calls the exported functions from Rust; it does not
+compile a separate C client. The shared `claricle/emf-testsuite` corpus is checked
+out for workspace tests, and its commit is recorded alongside `rustc -Vv` and
+the OS version.
+
+Fuzz and sanitizer status is explicitly `Not run` on every target. This workflow
+does not certify those checks; separate fuzz or sanitizer run evidence must be
+reviewed separately. A failed check fails its matrix job, while later checks and
+report upload are still attempted. Missing target reports are marked `MISSING`,
+never treated as passing. Cancelled runs or runner failures can prevent uploads.
+
+== Saving a release report
+
+After a manual run on the intended ref, open its Actions run and download the
+`qualification-<version>.md` artifact. It contains one Markdown report covering
+all five targets, including individual check outcomes. Link that run in the PR
+note when qualifying a PR branch. Review every outcome: an uploaded report alone
+does not mean qualification passed.
+
+A person commits the downloaded file as `docs/qualification/<version>.md` for
+permanent release evidence before the Actions artifact expires. Preserve the
+commit and run URL so results remain attributable, even when stable Rust or a
+runner image changes. No reports are committed automatically. The workflow has
+read-only repository permissions, needs no configured secrets or custom tokens,
+and creates no tags, releases, or published packages.
