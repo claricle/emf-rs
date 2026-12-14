@@ -37,10 +37,20 @@ pub const META_SETBKMODE: u16 = 0x0102;
 pub const META_SETMAPMODE: u16 = 0x0103;
 /// `META_SETROP2`.
 pub const META_SETROP2: u16 = 0x0104;
+/// `META_SETRELABS`.
+pub const META_SETRELABS: u16 = 0x0105;
 /// `META_SETPOLYFILLMODE`.
 pub const META_SETPOLYFILLMODE: u16 = 0x0106;
+/// `META_SETSTRETCHBLTMODE`.
+pub const META_SETSTRETCHBLTMODE: u16 = 0x0107;
+/// `META_SETTEXTCHAREXTRA`.
+pub const META_SETTEXTCHAREXTRA: u16 = 0x0108;
 /// `META_SETBKCOLOR`.
 pub const META_SETBKCOLOR: u16 = 0x0201;
+/// `META_SETTEXTCOLOR`.
+pub const META_SETTEXTCOLOR: u16 = 0x0209;
+/// `META_SETTEXTJUSTIFICATION`.
+pub const META_SETTEXTJUSTIFICATION: u16 = 0x020A;
 /// `META_SETWINDOWORG`.
 pub const META_SETWINDOWORG: u16 = 0x020B;
 /// `META_SETWINDOWEXT`.
@@ -49,34 +59,114 @@ pub const META_SETWINDOWEXT: u16 = 0x020C;
 pub const META_SETVIEWPORTORG: u16 = 0x020D;
 /// `META_SETVIEWPORTEXT`.
 pub const META_SETVIEWPORTEXT: u16 = 0x020E;
+/// `META_OFFSETWINDOWORG`.
+pub const META_OFFSETWINDOWORG: u16 = 0x020F;
+/// `META_OFFSETVIEWPORTORG`.
+pub const META_OFFSETVIEWPORTORG: u16 = 0x0211;
 /// `META_LINETO`.
 pub const META_LINETO: u16 = 0x0213;
 /// `META_MOVETO`.
 pub const META_MOVETO: u16 = 0x0214;
+/// `META_OFFSETCLIPRGN`.
+pub const META_OFFSETCLIPRGN: u16 = 0x0220;
+/// `META_TEXTOUT`.
+pub const META_TEXTOUT: u16 = 0x0521;
+/// `META_EXTTEXTOUT`.
+pub const META_EXTTEXTOUT: u16 = 0x0A32;
+/// `META_SAVEDC`.
+pub const META_SAVEDC: u16 = 0x001E;
+/// `META_RESTOREDC`.
+pub const META_RESTOREDC: u16 = 0x0127;
 /// `META_SELECTOBJECT`.
 pub const META_SELECTOBJECT: u16 = 0x012D;
+/// `META_SELECTCLIPREGION`.
+pub const META_SELECTCLIPREGION: u16 = 0x012C;
+/// `META_SELECTPALETTE`.
+pub const META_SELECTPALETTE: u16 = 0x0234;
+/// `META_RESIZEPALETTE`.
+pub const META_RESIZEPALETTE: u16 = 0x0139;
+/// `META_REALIZEPALETTE`.
+pub const META_REALIZEPALETTE: u16 = 0x0035;
+/// `META_INVERTREGION`.
+pub const META_INVERTREGION: u16 = 0x012A;
+/// `META_PAINTREGION`.
+pub const META_PAINTREGION: u16 = 0x012B;
+/// `META_FILLREGION`.
+pub const META_FILLREGION: u16 = 0x0228;
+/// `META_FRAMEREGION`.
+pub const META_FRAMEREGION: u16 = 0x0429;
 /// `META_POLYGON`.
 pub const META_POLYGON: u16 = 0x0324;
 /// `META_POLYLINE`.
 pub const META_POLYLINE: u16 = 0x0325;
+/// `META_EXCLUDECLIPRECT`.
+pub const META_EXCLUDECLIPRECT: u16 = 0x0415;
 /// `META_INTERSECTCLIPRECT`.
 pub const META_INTERSECTCLIPRECT: u16 = 0x0416;
 /// `META_ELLIPSE`.
 pub const META_ELLIPSE: u16 = 0x0418;
+/// `META_FLOODFILL`.
+pub const META_FLOODFILL: u16 = 0x0419;
 /// `META_RECTANGLE`.
 pub const META_RECTANGLE: u16 = 0x041B;
 /// `META_ROUNDRECT`.
-pub const META_ROUNDRECT: u16 = 0x041C;
+///
+/// The high byte of a WMF function code is the record's parameter count in
+/// words, which MS-WMF section 2.3.1 requires to match the record's own size;
+/// `META_ROUNDRECT` carries six.
+pub const META_ROUNDRECT: u16 = 0x061C;
 /// `META_SETPIXEL`.
 pub const META_SETPIXEL: u16 = 0x041F;
+/// `META_PATBLT`.
+pub const META_PATBLT: u16 = 0x061D;
 /// `META_POLYPOLYGON`.
 pub const META_POLYPOLYGON: u16 = 0x0538;
+/// `META_SCALEWINDOWEXT`.
+pub const META_SCALEWINDOWEXT: u16 = 0x0410;
+/// `META_SCALEVIEWPORTEXT`.
+pub const META_SCALEVIEWPORTEXT: u16 = 0x0412;
+/// `META_SETMAPPERFLAGS`.
+pub const META_SETMAPPERFLAGS: u16 = 0x0231;
+/// `META_SETTEXTALIGN`.
+pub const META_SETTEXTALIGN: u16 = 0x012E;
+/// `META_SETLAYOUT`.
+pub const META_SETLAYOUT: u16 = 0x0149;
+/// `META_ARC`.
+pub const META_ARC: u16 = 0x0817;
+/// `META_PIE`.
+pub const META_PIE: u16 = 0x081A;
+/// `META_CHORD`.
+pub const META_CHORD: u16 = 0x0830;
+/// `META_EXTFLOODFILL`.
+pub const META_EXTFLOODFILL: u16 = 0x0548;
+/// `META_ESCAPE`.
+pub const META_ESCAPE: u16 = 0x0626;
 /// `META_DELETEOBJECT`.
 pub const META_DELETEOBJECT: u16 = 0x01F0;
+/// `META_CREATEPALETTE`.
+pub const META_CREATEPALETTE: u16 = 0x00F7;
 /// `META_CREATEPENINDIRECT`.
-pub const META_CREATEPENINDIRECT: u16 = 0x01FA;
+pub const META_CREATEPENINDIRECT: u16 = 0x02FA;
+/// `META_CREATEFONTINDIRECT`.
+pub const META_CREATEFONTINDIRECT: u16 = 0x02FB;
 /// `META_CREATEBRUSHINDIRECT`.
 pub const META_CREATEBRUSHINDIRECT: u16 = 0x02FC;
+/// `META_CREATEPATTERNBRUSH`.
+pub const META_CREATEPATTERNBRUSH: u16 = 0x01F9;
+/// `META_DIBCREATEPATTERNBRUSH`.
+pub const META_DIBCREATEPATTERNBRUSH: u16 = 0x0142;
+/// `META_BITBLT`.
+pub const META_BITBLT: u16 = 0x0922;
+/// `META_STRETCHBLT`.
+pub const META_STRETCHBLT: u16 = 0x0B23;
+/// `META_DIBBITBLT`.
+pub const META_DIBBITBLT: u16 = 0x0940;
+/// `META_DIBSTRETCHBLT`.
+pub const META_DIBSTRETCHBLT: u16 = 0x0B41;
+/// `META_SETDIBTODEV`.
+pub const META_SETDIBTODEV: u16 = 0x0D33;
+/// `META_STRETCHDIB`.
+pub const META_STRETCHDIB: u16 = 0x0F43;
 
 /// Largest input the parser walks, matching the Ruby backend's budget.
 pub const MAX_INPUT_BYTES: usize = 200 * 1024 * 1024;
@@ -439,6 +529,358 @@ pub struct EofRecord {
     pub tail: Vec<u8>,
 }
 
+/// A record whose parameters are one 16-bit mode value and a tail.
+///
+/// The tail holds the bytes after the mode value, so a record still decodes
+/// when its size exceeds the one value the function names.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct ModeTailRecord {
+    /// The full function code as it was read.
+    pub function: u16,
+    /// Mode value, an enumeration value of the record's own type.
+    pub value: u16,
+    /// Bytes after the mode value.
+    pub tail: Vec<u8>,
+}
+
+/// A record whose params are one 32-bit value and a tail.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct U32Record {
+    /// The full function code as it was read.
+    pub function: u16,
+    /// The value the record sets.
+    pub value: u32,
+    /// Bytes after the value.
+    pub tail: Vec<u8>,
+}
+
+/// A record whose parameters are one colour reference and a tail.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct ColorTailRecord {
+    /// The full function code as it was read.
+    pub function: u16,
+    /// The colour the record sets.
+    pub color: ColorRef,
+    /// Bytes after the colour.
+    pub tail: Vec<u8>,
+}
+
+/// A record whose parameters are one 16-bit object-table index and a tail.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct ObjectTailRecord {
+    /// The full function code as it was read.
+    pub function: u16,
+    /// Object-table index.
+    pub object_index: u16,
+    /// Bytes after the index.
+    pub tail: Vec<u8>,
+}
+
+/// `META_FRAMEREGION`: a region, a brush and the border's extent.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct FrameRegionRecord {
+    /// The full function code as it was read.
+    pub function: u16,
+    /// Object-table index of the region.
+    pub region_index: u16,
+    /// Object-table index of the brush.
+    pub brush_index: u16,
+    /// Height of the border.
+    pub height: i16,
+    /// Width of the border.
+    pub width: i16,
+    /// Bytes after the four values.
+    pub tail: Vec<u8>,
+}
+
+/// A record that carries no parameters beyond its size and function fields,
+/// with a tail for bytes the record carries anyway.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct EmptyRecord {
+    /// The full function code as it was read.
+    pub function: u16,
+    /// Bytes after the size and function fields.
+    pub tail: Vec<u8>,
+}
+
+/// A record whose parameters are two 16-bit values and a tail.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct PairRecord {
+    /// The full function code as it was read.
+    pub function: u16,
+    /// The first value.
+    pub first: u16,
+    /// The second value.
+    pub second: u16,
+    /// Bytes after the two values.
+    pub tail: Vec<u8>,
+}
+
+/// A record whose parameters are one 16-bit point and a tail.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct PointTailRecord {
+    /// The full function code as it was read.
+    pub function: u16,
+    /// The point the record names.
+    pub point: PointS,
+    /// Bytes after the point.
+    pub tail: Vec<u8>,
+}
+
+/// A record whose parameters are one 16-bit rectangle and a tail.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct RectTailRecord {
+    /// The full function code as it was read.
+    pub function: u16,
+    /// The rectangle, which WMF stores bottom-right-top-left.
+    pub rect: RectS,
+    /// Bytes after the rectangle.
+    pub tail: Vec<u8>,
+}
+
+/// `META_SCALEWINDOWEXT` or `META_SCALEVIEWPORTEXT`: two signed numerators and
+/// two signed denominators.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct ScaleExtRecord {
+    /// The full function code as it was read.
+    pub function: u16,
+    /// Horizontal numerator.
+    pub x_num: i16,
+    /// Horizontal denominator.
+    pub x_denom: i16,
+    /// Vertical numerator.
+    pub y_num: i16,
+    /// Vertical denominator.
+    pub y_denom: i16,
+}
+
+/// `META_ARC`, `META_PIE` or `META_CHORD`: a bounding rectangle and two radial
+/// end points.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct RadialRecord {
+    /// The full function code as it was read.
+    pub function: u16,
+    /// The rectangle, which WMF stores bottom-right-top-left.
+    pub rect: RectS,
+    /// Horizontal coordinate of the first radial end point.
+    pub x_radial1: i16,
+    /// Vertical coordinate of the first radial end point.
+    pub y_radial1: i16,
+    /// Horizontal coordinate of the second radial end point.
+    pub x_radial2: i16,
+    /// Vertical coordinate of the second radial end point.
+    pub y_radial2: i16,
+}
+
+/// `META_PATBLT`: a raster operation, an extent and an origin.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct PatBltRecord {
+    /// The full function code as it was read.
+    pub function: u16,
+    /// Ternary raster operation.
+    pub raster_operation: u32,
+    /// Width of the area the brush fills.
+    pub width: i16,
+    /// Height of the area the brush fills.
+    pub height: i16,
+    /// Horizontal origin of the area.
+    pub x_left: i16,
+    /// Vertical origin of the area.
+    pub y_left: i16,
+}
+
+/// `META_FLOODFILL`: a colour and a starting point.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct FloodFillRecord {
+    /// The full function code as it was read.
+    pub function: u16,
+    /// The colour the fill stops at.
+    pub color: ColorRef,
+    /// Starting pixel.
+    pub point: PointS,
+}
+
+/// `META_EXTFLOODFILL`: a fill mode, a colour and a starting point.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct ExtFloodFillRecord {
+    /// The full function code as it was read.
+    pub function: u16,
+    /// Fill mode, zero for a surface fill and one for a border fill.
+    pub mode: u16,
+    /// The colour the fill compares against.
+    pub color: ColorRef,
+    /// Starting pixel.
+    pub point: PointS,
+}
+
+/// `META_CREATEPATTERNBRUSH`: a brush definition and its bitmap bits.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct PatternBrushRecord {
+    /// The full function code as it was read.
+    pub function: u16,
+    /// Brush style, which the format fixes at `BS_PATTERN` (two).
+    pub style: i16,
+    /// Width of the pattern bitmap.
+    pub width: i16,
+    /// Height of the pattern bitmap.
+    pub height: i16,
+    /// Bytes per scan line of the pattern bitmap.
+    pub width_bytes: i16,
+    /// Number of colour planes, which the format fixes at one.
+    pub planes: u8,
+    /// Bits per pixel of the pattern bitmap.
+    pub bits_pixel: u8,
+    /// Four bytes of the bitmap header the format marks reserved.
+    pub reserved: [u8; 4],
+    /// Eighteen more reserved header bytes.
+    pub reserved_tail: [u8; 18],
+    /// The pattern bitmap bits.
+    pub pattern: Vec<u8>,
+    /// Bytes after the pattern bits.
+    pub tail: Vec<u8>,
+}
+
+/// `META_DIBCREATEPATTERNBRUSH`: a brush style and a packed device-independent
+/// bitmap.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct DibBrushRecord {
+    /// The full function code as it was read.
+    pub function: u16,
+    /// Brush style, which the format fixes at `BS_DIBPATTERN` (three).
+    pub style: u16,
+    /// Colour-usage value of the packed bitmap.
+    pub color_usage: u16,
+    /// The packed bitmap, from its header onwards.
+    pub target: Vec<u8>,
+}
+
+/// `META_CREATEFONTINDIRECT`: a logical font.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct FontRecord {
+    /// The full function code as it was read.
+    pub function: u16,
+    /// Character height, in logical units.
+    pub height: i16,
+    /// Average character width.
+    pub width: i16,
+    /// Angle of escapement, in tenths of a degree.
+    pub escapement: i16,
+    /// Angle of the character baseline, in tenths of a degree.
+    pub orientation: i16,
+    /// Font weight.
+    pub weight: i16,
+    /// True when the font is italic.
+    pub italic: u8,
+    /// True when the font is underlined.
+    pub underline: u8,
+    /// True when the font is struck out.
+    pub strike_out: u8,
+    /// Character set of the font.
+    pub char_set: u8,
+    /// Output precision.
+    pub out_precision: u8,
+    /// Clipping precision.
+    pub clip_precision: u8,
+    /// Output quality.
+    pub quality: u8,
+    /// Pitch and family bits.
+    pub pitch_and_family: u8,
+    /// The face name as stored, a NUL-padded 32-byte array.
+    pub face_name: Vec<u8>,
+    /// Bytes after the face name.
+    pub tail: Vec<u8>,
+}
+
+/// `META_ESCAPE`: a device-escape function and its byte data.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct EscapeRecord {
+    /// The full function code as it was read.
+    pub function: u16,
+    /// The escape function code.
+    pub escape_function: u16,
+    /// The escape data, `count` bytes of it.
+    pub data: Vec<u8>,
+    /// The padding byte that follows odd-length data, when the record has one.
+    pub padding: Option<u8>,
+    /// Bytes after the data and its padding.
+    pub tail: Vec<u8>,
+}
+
+/// `META_TEXTOUT`: a string, its position and the counts that frame it.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct TextOutRecord {
+    /// The full function code as it was read.
+    pub function: u16,
+    /// The string bytes.
+    pub text: Vec<u8>,
+    /// Bytes between the string and the y and x coordinates.
+    pub padding: Vec<u8>,
+    /// Horizontal position of the string.
+    pub x: i16,
+    /// Vertical position of the string.
+    pub y: i16,
+}
+
+/// `META_EXTTEXTOUT`: a string, its position, optional rectangle and spacing.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct ExtTextOutRecord {
+    /// The full function code as it was read.
+    pub function: u16,
+    /// Horizontal position of the string.
+    pub x: i16,
+    /// Vertical position of the string.
+    pub y: i16,
+    /// Text options, which select whether a rectangle and spacing follow.
+    pub options: u16,
+    /// The rectangle that clips or opaques the text, when the options name one.
+    pub rectangle: Option<RectS>,
+    /// The string bytes.
+    pub text: Vec<u8>,
+    /// The padding byte that follows an odd-length string, when it has one.
+    pub padding: Option<u8>,
+    /// The per-character spacing array, when the record carries one.
+    pub dx: Vec<i16>,
+    /// Bytes after the spacing array.
+    pub tail: Vec<u8>,
+}
+
+/// One of the bitmap-transfer records: a fixed prefix of coordinates and a
+/// raster operation, followed by a device-dependent or device-independent
+/// bitmap that the model keeps as bytes.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct BltRecord {
+    /// The full function code as it was read.
+    pub function: u16,
+    /// Ternary raster operation.
+    pub raster_operation: u32,
+    /// Colour-usage value of a DIB source, when the record has one.
+    pub color_usage: Option<u16>,
+    /// Source y coordinate, or source height when the record stretches.
+    pub source_y: i16,
+    /// Source x coordinate, or source width when the record stretches.
+    pub source_x: i16,
+    /// Height of the source, when the record stretches.
+    pub source_height: Option<i16>,
+    /// Width of the source, when the record stretches.
+    pub source_width: Option<i16>,
+    /// Height of the destination.
+    pub height: i16,
+    /// Width of the destination.
+    pub width: i16,
+    /// Destination y coordinate.
+    pub destination_y: i16,
+    /// Destination x coordinate.
+    pub destination_x: i16,
+    /// Reserved word of `META_BITBLT` and `META_STRETCHBLT`, carried verbatim.
+    pub reserved: u16,
+    /// Scan count of a `META_SETDIBTODEV` record.
+    pub scan_count: Option<u16>,
+    /// First scan line of a `META_SETDIBTODEV` record.
+    pub start_scan: Option<u16>,
+    /// The bitmap bytes, including any optional source bitmap.
+    pub bitmap: Vec<u8>,
+}
+
 /// One record of a WMF metafile.
 ///
 /// Variants whose parameters the model decodes carry the decoded fields; every
@@ -495,6 +937,90 @@ pub enum WmfRecord {
     CreatePenIndirect(CreatePenRecord),
     /// `META_CREATEBRUSHINDIRECT`: create a logical brush.
     CreateBrushIndirect(CreateBrushRecord),
+    /// `META_OFFSETWINDOWORG`: move the window origin.
+    OffsetWindowOrg(PointTailRecord),
+    /// `META_OFFSETVIEWPORTORG`: move the viewport origin.
+    OffsetViewportOrg(PointTailRecord),
+    /// `META_OFFSETCLIPRGN`: move the clipping region.
+    OffsetClipRgn(PointTailRecord),
+    /// `META_SCALEWINDOWEXT`: scale the window extent.
+    ScaleWindowExt(ScaleExtRecord),
+    /// `META_SCALEVIEWPORTEXT`: scale the viewport extent.
+    ScaleViewportExt(ScaleExtRecord),
+    /// `META_ARC`: one arc.
+    Arc(RadialRecord),
+    /// `META_PIE`: one pie wedge.
+    Pie(RadialRecord),
+    /// `META_CHORD`: one chord.
+    Chord(RadialRecord),
+    /// `META_FLOODFILL`: flood-fill from a point.
+    FloodFill(FloodFillRecord),
+    /// `META_EXTFLOODFILL`: flood-fill in a named mode.
+    ExtFloodFill(ExtFloodFillRecord),
+    /// `META_PATBLT`: pattern-blit a brush.
+    PatBlt(PatBltRecord),
+    /// `META_EXCLUDECLIPRECT`: exclude a rectangle from the clipping region.
+    ExcludeClipRect(RectTailRecord),
+    /// `META_SAVEDC`: save the device context.
+    SaveDc(EmptyRecord),
+    /// `META_RESTOREDC`: restore a saved device context.
+    RestoreDc(ModeTailRecord),
+    /// `META_SETRELABS`: the relative-absolute mode.
+    SetRelAbs(EmptyRecord),
+    /// `META_SETMAPPERFLAGS`: font-mapping flags.
+    SetMapperFlags(U32Record),
+    /// `META_SETSTRETCHBLTMODE`: the bitmap-stretching mode.
+    SetStretchBltMode(ModeTailRecord),
+    /// `META_SETTEXTALIGN`: the text-alignment mode.
+    SetTextAlign(ModeTailRecord),
+    /// `META_SETTEXTCHAREXTRA`: the inter-character spacing.
+    SetTextCharExtra(ModeTailRecord),
+    /// `META_SETTEXTCOLOR`: the text colour.
+    SetTextColor(ColorTailRecord),
+    /// `META_SETTEXTJUSTIFICATION`: the break character.
+    SetTextJustification(PairRecord),
+    /// `META_SETLAYOUT`: the layout direction.
+    SetLayout(PairRecord),
+    /// `META_INVERTREGION`: invert a region.
+    InvertRegion(ObjectTailRecord),
+    /// `META_PAINTREGION`: paint a region.
+    PaintRegion(ObjectTailRecord),
+    /// `META_SELECTCLIPREGION`: make a region the clipping region.
+    SelectClipRegion(ObjectTailRecord),
+    /// `META_FILLREGION`: fill a region with a brush.
+    FillRegion(PairRecord),
+    /// `META_FRAMEREGION`: draw a border around a region.
+    FrameRegion(FrameRegionRecord),
+    /// `META_SELECTPALETTE`: make a palette current.
+    SelectPalette(ObjectTailRecord),
+    /// `META_RESIZEPALETTE`: grow or shrink a palette.
+    ResizePalette(U32Record),
+    /// `META_REALIZEPALETTE`: map palette entries.
+    RealizePalette(EmptyRecord),
+    /// `META_CREATEPATTERNBRUSH`: create a pattern brush.
+    CreatePatternBrush(PatternBrushRecord),
+    /// `META_DIBCREATEPATTERNBRUSH`: create a DIB pattern brush.
+    DibCreatePatternBrush(DibBrushRecord),
+    /// `META_CREATEFONTINDIRECT`: create a logical font.
+    CreateFontIndirect(FontRecord),
+    /// `META_ESCAPE`: pass a device-escape call.
+    Escape(EscapeRecord),
+    /// `META_TEXTOUT`: draw a string.
+    TextOut(TextOutRecord),
+    /// `META_EXTTEXTOUT`: draw a string with spacing and options.
+    ExtTextOut(ExtTextOutRecord),
+    /// `META_BITBLT`: transfer a bitmap.
+    BitBlt(BltRecord),
+    /// `META_DIBBITBLT`: transfer a device-independent bitmap.
+    DibBitBlt(BltRecord),
+    /// `META_STRETCHBLT`: transfer and stretch a bitmap.
+    StretchBlt(BltRecord),
+    /// `META_DIBSTRETCHBLT`: transfer and stretch a device-independent bitmap.
+    DibStretchBlt(BltRecord),
+    /// `META_SETDIBTODEV`: copy DIB scan lines to a device.
+    SetDibToDev(BltRecord),
+    /// `META_STRETCHDIB`: copy and stretch a DIB to a device.
+    StretchDib(BltRecord),
     /// A record type the model has no typed layout for.
     Generic(GenericRecord),
 }
@@ -530,6 +1056,53 @@ impl WmfRecord {
             Self::PolyPolygon(record) => {
                 2 + record.counts.len() * 2 + record.points.len() * PointS::SIZE + record.tail.len()
             }
+            Self::OffsetWindowOrg(record)
+            | Self::OffsetViewportOrg(record)
+            | Self::OffsetClipRgn(record) => PointS::SIZE + record.tail.len(),
+            Self::ScaleWindowExt(_) | Self::ScaleViewportExt(_) => 8,
+            Self::Arc(_) | Self::Pie(_) | Self::Chord(_) => RectS::SIZE + 8,
+            Self::PatBlt(_) => 12,
+            Self::FloodFill(_) => ColorRef::SIZE + PointS::SIZE,
+            Self::ExtFloodFill(_) => 2 + ColorRef::SIZE + PointS::SIZE,
+            Self::ExcludeClipRect(record) => RectS::SIZE + record.tail.len(),
+            Self::SaveDc(record) | Self::SetRelAbs(record) | Self::RealizePalette(record) => {
+                record.tail.len()
+            }
+            Self::RestoreDc(record)
+            | Self::SetStretchBltMode(record)
+            | Self::SetTextAlign(record)
+            | Self::SetTextCharExtra(record) => 2 + record.tail.len(),
+            Self::SetMapperFlags(record) | Self::ResizePalette(record) => 4 + record.tail.len(),
+            Self::SetTextColor(record) => ColorRef::SIZE + record.tail.len(),
+            Self::SetTextJustification(record) | Self::SetLayout(record) => {
+                4 + record.tail.len()
+            }
+            Self::InvertRegion(record)
+            | Self::PaintRegion(record)
+            | Self::SelectClipRegion(record)
+            | Self::SelectPalette(record) => 2 + record.tail.len(),
+            Self::FillRegion(record) => 4 + record.tail.len(),
+            Self::FrameRegion(record) => 8 + record.tail.len(),
+            Self::CreatePatternBrush(record) => 38 + record.pattern.len() + record.tail.len(),
+            Self::DibCreatePatternBrush(record) => 4 + record.target.len(),
+            Self::CreateFontIndirect(record) => 50 + record.tail.len(),
+            Self::Escape(record) => {
+                4 + record.data.len() + record.padding.map_or(0, |_| 1) + record.tail.len()
+            }
+            Self::TextOut(record) => {
+                2 + record.text.len() + record.padding.len() + 4
+            }
+            Self::ExtTextOut(record) => {
+                8 + record.rectangle.map_or(0, |_| RectS::SIZE)
+                    + record.text.len()
+                    + record.padding.map_or(0, |_| 1)
+                    + record.dx.len() * 2
+                    + record.tail.len()
+            }
+            Self::BitBlt(record) | Self::DibBitBlt(record) => 18 + record.bitmap.len(),
+            Self::StretchBlt(record) | Self::DibStretchBlt(record) => 22 + record.bitmap.len(),
+            Self::SetDibToDev(record) => 18 + record.bitmap.len(),
+            Self::StretchDib(record) => 22 + record.bitmap.len(),
             Self::Generic(record) => record.params.len(),
         }
     }
@@ -582,6 +1155,168 @@ impl WmfRecord {
             Self::Polygon(record) => write_poly(out, record),
             Self::Polyline(record) => write_poly(out, record),
             Self::PolyPolygon(record) => write_poly_polygon(out, record),
+            Self::OffsetWindowOrg(record)
+            | Self::OffsetViewportOrg(record)
+            | Self::OffsetClipRgn(record) => {
+                // WMF stores the vertical coordinate first.
+                out.put_i16(record.point.y)?;
+                out.put_i16(record.point.x)?;
+                out.put_bytes(&record.tail)
+            }
+            Self::ScaleWindowExt(record) | Self::ScaleViewportExt(record) => {
+                out.put_i16(record.y_denom)?;
+                out.put_i16(record.y_num)?;
+                out.put_i16(record.x_denom)?;
+                out.put_i16(record.x_num)
+            }
+            Self::Arc(record) | Self::Pie(record) | Self::Chord(record) => {
+                out.put_i16(record.y_radial2)?;
+                out.put_i16(record.x_radial2)?;
+                out.put_i16(record.y_radial1)?;
+                out.put_i16(record.x_radial1)?;
+                record.rect.write_params(out)
+            }
+            Self::PatBlt(record) => {
+                out.put_u32(record.raster_operation)?;
+                out.put_i16(record.height)?;
+                out.put_i16(record.width)?;
+                out.put_i16(record.y_left)?;
+                out.put_i16(record.x_left)
+            }
+            Self::FloodFill(record) => {
+                record.color.write_to(out)?;
+                // WMF stores the vertical coordinate first.
+                out.put_i16(record.point.y)?;
+                out.put_i16(record.point.x)
+            }
+            Self::ExtFloodFill(record) => {
+                out.put_u16(record.mode)?;
+                record.color.write_to(out)?;
+                out.put_i16(record.point.y)?;
+                out.put_i16(record.point.x)
+            }
+            Self::ExcludeClipRect(record) => {
+                record.rect.write_params(out)?;
+                out.put_bytes(&record.tail)
+            }
+            Self::SaveDc(record) | Self::SetRelAbs(record) | Self::RealizePalette(record) => {
+                out.put_bytes(&record.tail)
+            }
+            Self::RestoreDc(record)
+            | Self::SetStretchBltMode(record)
+            | Self::SetTextAlign(record)
+            | Self::SetTextCharExtra(record) => {
+                out.put_u16(record.value)?;
+                out.put_bytes(&record.tail)
+            }
+            Self::SetMapperFlags(record) | Self::ResizePalette(record) => {
+                out.put_u32(record.value)?;
+                out.put_bytes(&record.tail)
+            }
+            Self::SetTextColor(record) => {
+                record.color.write_to(out)?;
+                out.put_bytes(&record.tail)
+            }
+            Self::SetTextJustification(record) | Self::SetLayout(record) => {
+                out.put_u16(record.first)?;
+                out.put_u16(record.second)?;
+                out.put_bytes(&record.tail)
+            }
+            Self::InvertRegion(record)
+            | Self::PaintRegion(record)
+            | Self::SelectClipRegion(record)
+            | Self::SelectPalette(record) => {
+                out.put_u16(record.object_index)?;
+                out.put_bytes(&record.tail)
+            }
+            Self::FillRegion(record) => {
+                out.put_u16(record.first)?;
+                out.put_u16(record.second)?;
+                out.put_bytes(&record.tail)
+            }
+            Self::FrameRegion(record) => {
+                out.put_u16(record.region_index)?;
+                out.put_u16(record.brush_index)?;
+                out.put_i16(record.height)?;
+                out.put_i16(record.width)?;
+                out.put_bytes(&record.tail)
+            }
+            Self::CreatePatternBrush(record) => {
+                out.put_i16(record.style)?;
+                out.put_i16(record.width)?;
+                out.put_i16(record.height)?;
+                out.put_i16(record.width_bytes)?;
+                out.put_u8(record.planes)?;
+                out.put_u8(record.bits_pixel)?;
+                out.put_bytes(&record.reserved)?;
+                out.put_bytes(&record.reserved_tail)?;
+                out.put_bytes(&record.pattern)?;
+                out.put_bytes(&record.tail)
+            }
+            Self::DibCreatePatternBrush(record) => {
+                out.put_u16(record.style)?;
+                out.put_u16(record.color_usage)?;
+                out.put_bytes(&record.target)
+            }
+            Self::CreateFontIndirect(record) => {
+                out.put_i16(record.height)?;
+                out.put_i16(record.width)?;
+                out.put_i16(record.escapement)?;
+                out.put_i16(record.orientation)?;
+                out.put_i16(record.weight)?;
+                out.put_u8(record.italic)?;
+                out.put_u8(record.underline)?;
+                out.put_u8(record.strike_out)?;
+                out.put_u8(record.char_set)?;
+                out.put_u8(record.out_precision)?;
+                out.put_u8(record.clip_precision)?;
+                out.put_u8(record.quality)?;
+                out.put_u8(record.pitch_and_family)?;
+                out.put_bytes(&record.face_name)?;
+                out.put_bytes(&record.tail)
+            }
+            Self::Escape(record) => {
+                out.put_u16(record.escape_function)?;
+                out.put_u16(record.data.len() as u16)?;
+                out.put_bytes(&record.data)?;
+                if let Some(padding) = record.padding {
+                    out.put_u8(padding)?;
+                }
+                out.put_bytes(&record.tail)
+            }
+            Self::TextOut(record) => {
+                out.put_i16(record.text.len() as i16)?;
+                out.put_bytes(&record.text)?;
+                out.put_bytes(&record.padding)?;
+                out.put_i16(record.y)?;
+                out.put_i16(record.x)
+            }
+            Self::ExtTextOut(record) => {
+                out.put_i16(record.y)?;
+                out.put_i16(record.x)?;
+                out.put_i16(record.text.len() as i16)?;
+                out.put_u16(record.options)?;
+                if let Some(rectangle) = record.rectangle {
+                    rectangle.write_params(out)?;
+                }
+                out.put_bytes(&record.text)?;
+                if let Some(padding) = record.padding {
+                    out.put_u8(padding)?;
+                }
+                for spacing in &record.dx {
+                    out.put_i16(*spacing)?;
+                }
+                out.put_bytes(&record.tail)
+            }
+            Self::BitBlt(record) | Self::DibBitBlt(record) => {
+                write_blt_fixed(out, record)?;
+                out.put_bytes(&record.bitmap)
+            }
+            Self::StretchBlt(record) | Self::DibStretchBlt(record) => {
+                write_stretch_blt(out, record)
+            }
+            Self::SetDibToDev(record) => write_set_dib_to_dev(out, record),
+            Self::StretchDib(record) => write_stretch_dib(out, record),
             Self::Generic(record) => record.write_params(out),
         }
     }
@@ -691,29 +1426,71 @@ macro_rules! wmf_records {
 }
 
 wmf_records! {
+    SaveDc => META_SAVEDC, "META_SAVEDC", read_empty;
+    RealizePalette => META_REALIZEPALETTE, "META_REALIZEPALETTE", read_empty;
     SetBkMode => META_SETBKMODE, "META_SETBKMODE", read_mode;
     SetMapMode => META_SETMAPMODE, "META_SETMAPMODE", read_mode;
     SetRop2 => META_SETROP2, "META_SETROP2", read_mode;
+    SetRelAbs => META_SETRELABS, "META_SETRELABS", read_empty;
     SetPolyFillMode => META_SETPOLYFILLMODE, "META_SETPOLYFILLMODE", read_mode;
+    SetStretchBltMode => META_SETSTRETCHBLTMODE, "META_SETSTRETCHBLTMODE", read_mode_tail;
+    SetTextCharExtra => META_SETTEXTCHAREXTRA, "META_SETTEXTCHAREXTRA", read_mode_tail;
+    RestoreDc => META_RESTOREDC, "META_RESTOREDC", read_mode_tail;
+    InvertRegion => META_INVERTREGION, "META_INVERTREGION", read_object_tail;
+    PaintRegion => META_PAINTREGION, "META_PAINTREGION", read_object_tail;
+    SelectClipRegion => META_SELECTCLIPREGION, "META_SELECTCLIPREGION", read_object_tail;
     SelectObject => META_SELECTOBJECT, "META_SELECTOBJECT", read_object;
+    SetTextAlign => META_SETTEXTALIGN, "META_SETTEXTALIGN", read_mode_tail;
+    ResizePalette => META_RESIZEPALETTE, "META_RESIZEPALETTE", read_u32;
+    DibCreatePatternBrush => META_DIBCREATEPATTERNBRUSH, "META_DIBCREATEPATTERNBRUSH", read_dib_brush;
+    SetLayout => META_SETLAYOUT, "META_SETLAYOUT", read_pair;
     DeleteObject => META_DELETEOBJECT, "META_DELETEOBJECT", read_object;
-    CreatePenIndirect => META_CREATEPENINDIRECT, "META_CREATEPENINDIRECT", read_pen;
+    CreatePatternBrush => META_CREATEPATTERNBRUSH, "META_CREATEPATTERNBRUSH", read_pattern_brush;
     SetBkColor => META_SETBKCOLOR, "META_SETBKCOLOR", read_color;
+    SetTextColor => META_SETTEXTCOLOR, "META_SETTEXTCOLOR", read_color_tail;
+    SetTextJustification => META_SETTEXTJUSTIFICATION, "META_SETTEXTJUSTIFICATION", read_pair;
     SetWindowOrg => META_SETWINDOWORG, "META_SETWINDOWORG", read_point;
     SetWindowExt => META_SETWINDOWEXT, "META_SETWINDOWEXT", read_size;
     SetViewportOrg => META_SETVIEWPORTORG, "META_SETVIEWPORTORG", read_point;
     SetViewportExt => META_SETVIEWPORTEXT, "META_SETVIEWPORTEXT", read_size;
+    OffsetWindowOrg => META_OFFSETWINDOWORG, "META_OFFSETWINDOWORG", read_point_tail;
+    OffsetViewportOrg => META_OFFSETVIEWPORTORG, "META_OFFSETVIEWPORTORG", read_point_tail;
     LineTo => META_LINETO, "META_LINETO", read_point;
     MoveTo => META_MOVETO, "META_MOVETO", read_point;
+    OffsetClipRgn => META_OFFSETCLIPRGN, "META_OFFSETCLIPRGN", read_point_tail;
+    FillRegion => META_FILLREGION, "META_FILLREGION", read_pair;
+    SetMapperFlags => META_SETMAPPERFLAGS, "META_SETMAPPERFLAGS", read_u32;
+    SelectPalette => META_SELECTPALETTE, "META_SELECTPALETTE", read_object_tail;
+    CreatePenIndirect => META_CREATEPENINDIRECT, "META_CREATEPENINDIRECT", read_pen;
+    CreateFontIndirect => META_CREATEFONTINDIRECT, "META_CREATEFONTINDIRECT", read_font;
     CreateBrushIndirect => META_CREATEBRUSHINDIRECT, "META_CREATEBRUSHINDIRECT", read_brush;
     Polygon => META_POLYGON, "META_POLYGON", read_poly;
     Polyline => META_POLYLINE, "META_POLYLINE", read_poly;
+    ScaleWindowExt => META_SCALEWINDOWEXT, "META_SCALEWINDOWEXT", read_scale_ext;
+    ScaleViewportExt => META_SCALEVIEWPORTEXT, "META_SCALEVIEWPORTEXT", read_scale_ext;
+    ExcludeClipRect => META_EXCLUDECLIPRECT, "META_EXCLUDECLIPRECT", read_rect_tail;
     IntersectClipRect => META_INTERSECTCLIPRECT, "META_INTERSECTCLIPRECT", read_rect;
     Ellipse => META_ELLIPSE, "META_ELLIPSE", read_rect;
+    FloodFill => META_FLOODFILL, "META_FLOODFILL", read_flood_fill;
     Rectangle => META_RECTANGLE, "META_RECTANGLE", read_rect;
-    RoundRect => META_ROUNDRECT, "META_ROUNDRECT", read_round_rect;
     SetPixel => META_SETPIXEL, "META_SETPIXEL", read_set_pixel;
+    FrameRegion => META_FRAMEREGION, "META_FRAMEREGION", read_frame_region;
+    TextOut => META_TEXTOUT, "META_TEXTOUT", read_text_out;
     PolyPolygon => META_POLYPOLYGON, "META_POLYPOLYGON", read_poly_polygon;
+    ExtFloodFill => META_EXTFLOODFILL, "META_EXTFLOODFILL", read_ext_flood_fill;
+    RoundRect => META_ROUNDRECT, "META_ROUNDRECT", read_round_rect;
+    PatBlt => META_PATBLT, "META_PATBLT", read_pat_blt;
+    Escape => META_ESCAPE, "META_ESCAPE", read_escape;
+    Arc => META_ARC, "META_ARC", read_radial;
+    Pie => META_PIE, "META_PIE", read_radial;
+    Chord => META_CHORD, "META_CHORD", read_radial;
+    BitBlt => META_BITBLT, "META_BITBLT", read_bit_blt;
+    DibBitBlt => META_DIBBITBLT, "META_DIBBITBLT", read_bit_blt;
+    ExtTextOut => META_EXTTEXTOUT, "META_EXTTEXTOUT", read_ext_text_out;
+    StretchBlt => META_STRETCHBLT, "META_STRETCHBLT", read_stretch_blt;
+    DibStretchBlt => META_DIBSTRETCHBLT, "META_DIBSTRETCHBLT", read_stretch_blt;
+    SetDibToDev => META_SETDIBTODEV, "META_SETDIBTODEV", read_set_dib_to_dev;
+    StretchDib => META_STRETCHDIB, "META_STRETCHDIB", read_stretch_dib;
 }
 
 fn write_point<W: Write>(out: &mut W, record: &PointRecord) -> io::Result<()> {
@@ -748,6 +1525,61 @@ fn write_poly_polygon<W: Write>(out: &mut W, record: &PolyPolygonRecord) -> io::
         point.write_to(out)?;
     }
     out.put_bytes(&record.tail)
+}
+
+/// Writes the fixed fields a `META_BITBLT` or `META_DIBBITBLT` record shares.
+fn write_blt_fixed<W: Write>(out: &mut W, record: &BltRecord) -> io::Result<()> {
+    out.put_u32(record.raster_operation)?;
+    out.put_i16(record.source_y)?;
+    out.put_i16(record.source_x)?;
+    out.put_i16(record.height)?;
+    out.put_i16(record.width)?;
+    out.put_i16(record.destination_y)?;
+    out.put_i16(record.destination_x)?;
+    out.put_u16(record.reserved)
+}
+
+/// Writes a `META_STRETCHBLT` or `META_DIBSTRETCHBLT` record.
+fn write_stretch_blt<W: Write>(out: &mut W, record: &BltRecord) -> io::Result<()> {
+    out.put_u32(record.raster_operation)?;
+    out.put_i16(record.source_height.unwrap_or_default())?;
+    out.put_i16(record.source_width.unwrap_or_default())?;
+    out.put_i16(record.source_y)?;
+    out.put_i16(record.source_x)?;
+    out.put_i16(record.height)?;
+    out.put_i16(record.width)?;
+    out.put_i16(record.destination_y)?;
+    out.put_i16(record.destination_x)?;
+    out.put_u16(record.reserved)?;
+    out.put_bytes(&record.bitmap)
+}
+
+/// Writes a `META_SETDIBTODEV` record.
+fn write_set_dib_to_dev<W: Write>(out: &mut W, record: &BltRecord) -> io::Result<()> {
+    out.put_u16(record.color_usage.unwrap_or_default())?;
+    out.put_u16(record.scan_count.unwrap_or_default())?;
+    out.put_u16(record.start_scan.unwrap_or_default())?;
+    out.put_i16(record.source_y)?;
+    out.put_i16(record.source_x)?;
+    out.put_i16(record.height)?;
+    out.put_i16(record.width)?;
+    out.put_i16(record.destination_y)?;
+    out.put_i16(record.destination_x)?;
+    out.put_bytes(&record.bitmap)
+}
+/// Writes a `META_STRETCHDIB` record.
+fn write_stretch_dib<W: Write>(out: &mut W, record: &BltRecord) -> io::Result<()> {
+    out.put_u32(record.raster_operation)?;
+    out.put_u16(record.color_usage.unwrap_or_default())?;
+    out.put_i16(record.source_height.unwrap_or_default())?;
+    out.put_i16(record.source_width.unwrap_or_default())?;
+    out.put_i16(record.source_y)?;
+    out.put_i16(record.source_x)?;
+    out.put_i16(record.height)?;
+    out.put_i16(record.width)?;
+    out.put_i16(record.destination_y)?;
+    out.put_i16(record.destination_x)?;
+    out.put_bytes(&record.bitmap)
 }
 
 /// Reads a record whose parameters are exactly one 16-bit point, y first.
@@ -933,6 +1765,471 @@ fn read_brush(function: u16, params: &[u8]) -> Option<CreateBrushRecord> {
     Some(CreateBrushRecord {
         function,
         brush: LogBrush::read(&mut Reader::new(params)).ok()?,
+    })
+}
+
+/// Reads a record whose only parameter is the tail itself.
+fn read_empty(function: u16, params: &[u8]) -> Option<EmptyRecord> {
+    Some(EmptyRecord {
+        function,
+        tail: params.to_vec(),
+    })
+}
+
+/// Reads a record whose parameter is one 16-bit mode value and a tail.
+fn read_mode_tail(function: u16, params: &[u8]) -> Option<ModeTailRecord> {
+    let (head, tail) = params.split_at_checked(2)?;
+    Some(ModeTailRecord {
+        function,
+        value: Reader::new(head).read_u16().ok()?,
+        tail: tail.to_vec(),
+    })
+}
+
+/// Reads a record whose parameters are one 16-bit object index and a tail.
+fn read_object_tail(function: u16, params: &[u8]) -> Option<ObjectTailRecord> {
+    let (head, tail) = params.split_at_checked(2)?;
+    Some(ObjectTailRecord {
+        function,
+        object_index: Reader::new(head).read_u16().ok()?,
+        tail: tail.to_vec(),
+    })
+}
+
+/// Reads a record whose parameter is one 32-bit value and a tail.
+fn read_u32(function: u16, params: &[u8]) -> Option<U32Record> {
+    let (head, tail) = params.split_at_checked(4)?;
+    Some(U32Record {
+        function,
+        value: Reader::new(head).read_u32().ok()?,
+        tail: tail.to_vec(),
+    })
+}
+
+/// Reads a record whose parameters are one colour reference and a tail.
+fn read_color_tail(function: u16, params: &[u8]) -> Option<ColorTailRecord> {
+    let (head, tail) = params.split_at_checked(ColorRef::SIZE)?;
+    Some(ColorTailRecord {
+        function,
+        color: ColorRef::read(&mut Reader::new(head)).ok()?,
+        tail: tail.to_vec(),
+    })
+}
+
+/// Reads a record whose parameters are two 16-bit values and a tail.
+fn read_pair(function: u16, params: &[u8]) -> Option<PairRecord> {
+    let (head, tail) = params.split_at_checked(4)?;
+    let mut reader = Reader::new(head);
+    Some(PairRecord {
+        function,
+        first: reader.read_u16().ok()?,
+        second: reader.read_u16().ok()?,
+        tail: tail.to_vec(),
+    })
+}
+
+/// Reads a record whose parameters are one 16-bit point and a tail.
+fn read_point_tail(function: u16, params: &[u8]) -> Option<PointTailRecord> {
+    let (head, tail) = params.split_at_checked(PointS::SIZE)?;
+    Some(PointTailRecord {
+        function,
+        point: read_point_s(&mut Reader::new(head))?,
+        tail: tail.to_vec(),
+    })
+}
+
+/// Reads a record whose parameters are one 16-bit rectangle and a tail.
+fn read_rect_tail(function: u16, params: &[u8]) -> Option<RectTailRecord> {
+    let (head, tail) = params.split_at_checked(RectS::SIZE)?;
+    Some(RectTailRecord {
+        function,
+        rect: RectS::read_params(&mut Reader::new(head)).ok()?,
+        tail: tail.to_vec(),
+    })
+}
+
+/// Reads a `META_SCALEWINDOWEXT` or `META_SCALEVIEWPORTEXT` record.
+fn read_scale_ext(function: u16, params: &[u8]) -> Option<ScaleExtRecord> {
+    if params.len() != 8 {
+        return None;
+    }
+    let mut reader = Reader::new(params);
+    Some(ScaleExtRecord {
+        function,
+        y_denom: reader.read_i16().ok()?,
+        y_num: reader.read_i16().ok()?,
+        x_denom: reader.read_i16().ok()?,
+        x_num: reader.read_i16().ok()?,
+    })
+}
+
+/// Reads a `META_ARC`, `META_PIE` or `META_CHORD` record.
+fn read_radial(function: u16, params: &[u8]) -> Option<RadialRecord> {
+    if params.len() != RectS::SIZE + 8 {
+        return None;
+    }
+    let mut reader = Reader::new(params);
+    Some(RadialRecord {
+        function,
+        y_radial2: reader.read_i16().ok()?,
+        x_radial2: reader.read_i16().ok()?,
+        y_radial1: reader.read_i16().ok()?,
+        x_radial1: reader.read_i16().ok()?,
+        rect: RectS::read_params(&mut reader).ok()?,
+    })
+}
+
+/// Reads a `META_PATBLT` record.
+fn read_pat_blt(function: u16, params: &[u8]) -> Option<PatBltRecord> {
+    if params.len() != 12 {
+        return None;
+    }
+    let mut reader = Reader::new(params);
+    Some(PatBltRecord {
+        function,
+        raster_operation: reader.read_u32().ok()?,
+        height: reader.read_i16().ok()?,
+        width: reader.read_i16().ok()?,
+        y_left: reader.read_i16().ok()?,
+        x_left: reader.read_i16().ok()?,
+    })
+}
+
+/// Reads a `META_FLOODFILL` record.
+fn read_flood_fill(function: u16, params: &[u8]) -> Option<FloodFillRecord> {
+    if params.len() != ColorRef::SIZE + PointS::SIZE {
+        return None;
+    }
+    let mut reader = Reader::new(params);
+    Some(FloodFillRecord {
+        function,
+        color: ColorRef::read(&mut reader).ok()?,
+        point: read_point_s(&mut reader)?,
+    })
+}
+
+/// Reads a `META_EXTFLOODFILL` record.
+fn read_ext_flood_fill(function: u16, params: &[u8]) -> Option<ExtFloodFillRecord> {
+    if params.len() != 2 + ColorRef::SIZE + PointS::SIZE {
+        return None;
+    }
+    let mut reader = Reader::new(params);
+    Some(ExtFloodFillRecord {
+        function,
+        mode: reader.read_u16().ok()?,
+        color: ColorRef::read(&mut reader).ok()?,
+        point: read_point_s(&mut reader)?,
+    })
+}
+
+/// Reads a `META_FRAMEREGION` record.
+fn read_frame_region(function: u16, params: &[u8]) -> Option<FrameRegionRecord> {
+    let (head, tail) = params.split_at_checked(8)?;
+    let mut reader = Reader::new(head);
+    Some(FrameRegionRecord {
+        function,
+        region_index: reader.read_u16().ok()?,
+        brush_index: reader.read_u16().ok()?,
+        height: reader.read_i16().ok()?,
+        width: reader.read_i16().ok()?,
+        tail: tail.to_vec(),
+    })
+}
+
+/// Reads a `META_CREATEPATTERNBRUSH` record.
+///
+/// The pattern's length follows from its declared width, height, planes and
+/// bits-per-pixel, so a record whose length disagrees is left generic.
+fn read_pattern_brush(function: u16, params: &[u8]) -> Option<PatternBrushRecord> {
+    if params.len() < 38 {
+        return None;
+    }
+    let mut reader = Reader::new(params);
+    let style = reader.read_i16().ok()?;
+    let width = reader.read_i16().ok()?;
+    let height = reader.read_i16().ok()?;
+    let width_bytes = reader.read_i16().ok()?;
+    let planes = reader.read_u8().ok()?;
+    let bits_pixel = reader.read_u8().ok()?;
+    let mut reserved = [0; 4];
+    reserved.copy_from_slice(reader.take(4).ok()?);
+    let mut reserved_tail = [0; 18];
+    reserved_tail.copy_from_slice(reader.take(18).ok()?);
+    let length = pattern_length(width, height, planes, bits_pixel)?;
+    let needed = usize::try_from(length).ok()?;
+    if needed > params.len() - 38 {
+        return None;
+    }
+    let mut pattern_reader = Reader::new(&params[38..]);
+    let pattern = pattern_reader.take(needed).ok()?.to_vec();
+    Some(PatternBrushRecord {
+        function,
+        style,
+        width,
+        height,
+        width_bytes,
+        planes,
+        bits_pixel,
+        reserved,
+        reserved_tail,
+        pattern,
+        tail: params[38 + needed..].to_vec(),
+    })
+}
+
+/// Length in bytes of a `META_CREATEPATTERNBRUSH` pattern bitmap.
+fn pattern_length(width: i16, height: i16, planes: u8, bits_pixel: u8) -> Option<u32> {
+    if width <= 0 || height <= 0 || planes != 1 || bits_pixel == 0 {
+        return None;
+    }
+    let width = u32::from(width.unsigned_abs());
+    let height = u32::from(height.unsigned_abs());
+    let bits_pixel = u32::from(bits_pixel);
+    let stride = (width.checked_mul(bits_pixel)?.checked_add(15)? / 16) * 2;
+    stride.checked_mul(height)
+}
+
+/// Reads a `META_DIBCREATEPATTERNBRUSH` record.
+fn read_dib_brush(function: u16, params: &[u8]) -> Option<DibBrushRecord> {
+    let (head, target) = params.split_at_checked(4)?;
+    let mut reader = Reader::new(head);
+    let style = reader.read_u16().ok()?;
+    let color_usage = reader.read_u16().ok()?;
+    if style != 3 && color_usage > 2 {
+        return None;
+    }
+    Some(DibBrushRecord {
+        function,
+        style,
+        color_usage,
+        target: target.to_vec(),
+    })
+}
+
+/// Reads a `META_CREATEFONTINDIRECT` record.
+fn read_font(function: u16, params: &[u8]) -> Option<FontRecord> {
+    if params.len() < 50 {
+        return None;
+    }
+    let mut reader = Reader::new(params);
+    let record = FontRecord {
+        function,
+        height: reader.read_i16().ok()?,
+        width: reader.read_i16().ok()?,
+        escapement: reader.read_i16().ok()?,
+        orientation: reader.read_i16().ok()?,
+        weight: reader.read_i16().ok()?,
+        italic: reader.read_u8().ok()?,
+        underline: reader.read_u8().ok()?,
+        strike_out: reader.read_u8().ok()?,
+        char_set: reader.read_u8().ok()?,
+        out_precision: reader.read_u8().ok()?,
+        clip_precision: reader.read_u8().ok()?,
+        quality: reader.read_u8().ok()?,
+        pitch_and_family: reader.read_u8().ok()?,
+        face_name: reader.take(32).ok()?.to_vec(),
+        tail: params[50..].to_vec(),
+    };
+    Some(record)
+}
+
+/// Reads a `META_ESCAPE` record.
+fn read_escape(function: u16, params: &[u8]) -> Option<EscapeRecord> {
+    let (head, _) = params.split_at_checked(4)?;
+    let mut reader = Reader::new(head);
+    let escape_function = reader.read_u16().ok()?;
+    let count = usize::from(reader.read_u16().ok()?);
+    let data_len = count.checked_add(count % 2)?;
+    let data_end = 4usize.checked_add(data_len)?;
+    if data_end > params.len() {
+        return None;
+    }
+    let mut record = EscapeRecord {
+        function,
+        escape_function,
+        data: params[4..4 + count].to_vec(),
+        padding: None,
+        tail: params[data_end..].to_vec(),
+    };
+    if count % 2 == 1 {
+        record.padding = params.get(4 + count).copied();
+    }
+    Some(record)
+}
+
+/// Reads a `META_TEXTOUT` record.
+///
+/// MS-WMF section 2.3.3.22 stores the y and x coordinates after the string and
+/// its word-alignment padding, so they are the record's last four bytes.
+fn read_text_out(function: u16, params: &[u8]) -> Option<TextOutRecord> {
+    let (head, _) = params.split_at_checked(2)?;
+    let count = usize::try_from(Reader::new(head).read_i16().ok()?).ok()?;
+    let minimum = 2usize
+        .checked_add(count)?
+        .checked_add(count % 2)?
+        .checked_add(4)?;
+    if minimum > params.len() {
+        return None;
+    }
+    let position = params.len() - 4;
+    let mut tail = Reader::new(&params[position..]);
+    Some(TextOutRecord {
+        function,
+        text: params[2..2 + count].to_vec(),
+        padding: params[2 + count..position].to_vec(),
+        y: tail.read_i16().ok()?,
+        x: tail.read_i16().ok()?,
+    })
+}
+
+/// Reads a `META_EXTTEXTOUT` record.
+fn read_ext_text_out(function: u16, params: &[u8]) -> Option<ExtTextOutRecord> {
+    if params.len() < 8 {
+        return None;
+    }
+    let mut head = Reader::new(params);
+    let y = head.read_i16().ok()?;
+    let x = head.read_i16().ok()?;
+    let count = usize::try_from(head.read_i16().ok()?).ok()?;
+    let options = head.read_u16().ok()?;
+    let mut start = 8usize;
+    let rectangle = if options & 0x0006 != 0 {
+        let end = start.checked_add(RectS::SIZE)?;
+        let rect = RectS::read_params(&mut Reader::new(params.get(start..end)?)).ok()?;
+        start = end;
+        Some(rect)
+    } else {
+        None
+    };
+    let text_end = start.checked_add(count)?;
+    if text_end > params.len() {
+        return None;
+    }
+    let pad_len = count % 2;
+    let after = text_end.checked_add(pad_len)?;
+    let mut record = ExtTextOutRecord {
+        function,
+        x,
+        y,
+        options,
+        rectangle,
+        text: params[start..text_end].to_vec(),
+        padding: params.get(text_end).filter(|_| pad_len == 1).copied(),
+        dx: Vec::new(),
+        tail: params[after.min(params.len())..].to_vec(),
+    };
+    let remaining = params.len().checked_sub(after)?;
+    if remaining > 0 && count > 0 {
+        let needed = count.checked_mul(2)?;
+        if needed > remaining {
+            return None;
+        }
+        let mut spacing = Reader::new(&params[after..after + needed]);
+        record.dx = (0..count)
+            .map(|_| spacing.read_i16().ok())
+            .collect::<Option<Vec<_>>>()?;
+        record.tail = params[after + needed..].to_vec();
+    }
+    Some(record)
+}
+
+/// Reads a `META_BITBLT` or `META_DIBBITBLT` record.
+fn read_bit_blt(function: u16, params: &[u8]) -> Option<BltRecord> {
+    if params.len() < 18 {
+        return None;
+    }
+    let mut reader = Reader::new(params);
+    Some(BltRecord {
+        function,
+        raster_operation: reader.read_u32().ok()?,
+        color_usage: None,
+        source_y: reader.read_i16().ok()?,
+        source_x: reader.read_i16().ok()?,
+        source_height: None,
+        source_width: None,
+        height: reader.read_i16().ok()?,
+        width: reader.read_i16().ok()?,
+        destination_y: reader.read_i16().ok()?,
+        destination_x: reader.read_i16().ok()?,
+        reserved: reader.read_u16().ok()?,
+        scan_count: None,
+        start_scan: None,
+        bitmap: params[18..].to_vec(),
+    })
+}
+
+/// Reads a `META_STRETCHBLT` or `META_DIBSTRETCHBLT` record.
+fn read_stretch_blt(function: u16, params: &[u8]) -> Option<BltRecord> {
+    if params.len() < 22 {
+        return None;
+    }
+    let mut reader = Reader::new(params);
+    Some(BltRecord {
+        function,
+        raster_operation: reader.read_u32().ok()?,
+        color_usage: None,
+        source_height: Some(reader.read_i16().ok()?),
+        source_width: Some(reader.read_i16().ok()?),
+        source_y: reader.read_i16().ok()?,
+        source_x: reader.read_i16().ok()?,
+        height: reader.read_i16().ok()?,
+        width: reader.read_i16().ok()?,
+        destination_y: reader.read_i16().ok()?,
+        destination_x: reader.read_i16().ok()?,
+        reserved: reader.read_u16().ok()?,
+        scan_count: None,
+        start_scan: None,
+        bitmap: params[22..].to_vec(),
+    })
+}
+
+/// Reads a `META_SETDIBTODEV` record.
+fn read_set_dib_to_dev(function: u16, params: &[u8]) -> Option<BltRecord> {
+    if params.len() < 18 {
+        return None;
+    }
+    let mut reader = Reader::new(params);
+    Some(BltRecord {
+        function,
+        raster_operation: 0,
+        color_usage: Some(reader.read_u16().ok()?),
+        scan_count: Some(reader.read_u16().ok()?),
+        start_scan: Some(reader.read_u16().ok()?),
+        source_y: reader.read_i16().ok()?,
+        source_x: reader.read_i16().ok()?,
+        source_height: None,
+        source_width: None,
+        height: reader.read_i16().ok()?,
+        width: reader.read_i16().ok()?,
+        destination_y: reader.read_i16().ok()?,
+        destination_x: reader.read_i16().ok()?,
+        reserved: 0,
+        bitmap: params[18..].to_vec(),
+    })
+}
+
+/// Reads a `META_STRETCHDIB` record.
+fn read_stretch_dib(function: u16, params: &[u8]) -> Option<BltRecord> {
+    if params.len() < 22 {
+        return None;
+    }
+    let mut reader = Reader::new(params);
+    Some(BltRecord {
+        function,
+        raster_operation: reader.read_u32().ok()?,
+        color_usage: Some(reader.read_u16().ok()?),
+        source_height: Some(reader.read_i16().ok()?),
+        source_width: Some(reader.read_i16().ok()?),
+        source_y: reader.read_i16().ok()?,
+        source_x: reader.read_i16().ok()?,
+        height: reader.read_i16().ok()?,
+        width: reader.read_i16().ok()?,
+        destination_y: reader.read_i16().ok()?,
+        destination_x: reader.read_i16().ok()?,
+        reserved: 0,
+        scan_count: None,
+        start_scan: None,
+        bitmap: params[22..].to_vec(),
     })
 }
 

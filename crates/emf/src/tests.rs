@@ -335,7 +335,7 @@ fn exposes_an_emf_plus_stream_with_its_typed_header() {
         })
         .expect("the stream holds EmfPlusDrawLines");
     assert_eq!(points.count, 3);
-    assert_eq!(points.object_id, 0);
+    assert_eq!(points.brush_id, None, "DrawLines names its pen in the flags");
     match points.points {
         EmfPlusPointData::Float(values) => {
             assert_eq!(values.len(), 3);
@@ -441,7 +441,7 @@ fn reports_a_typed_error_for_every_corrupt_synthetic_fixture() {
             "synth/wmf-record-size-too-small.wmf",
             ParseError::InvalidRecordSize {
                 offset: 40,
-                record_type: 0x01FA,
+                record_type: 0x02FA,
                 size: 2,
             },
         ),

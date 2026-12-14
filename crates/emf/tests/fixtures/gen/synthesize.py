@@ -132,7 +132,7 @@ def build_emfplus_dual_emf():
                             u32(0xDBC01 << 12 | 0x0001) + u32(0x00000001) + u32(96) + u32(96))
     draw_lines = emfplus_record(
         EMFPLUS_DRAW_LINES, 0x0000,
-        u32(0) + u32(3) + f32(1.0) + f32(2.0) + f32(3.0) + f32(4.0) + f32(5.0) + f32(6.0))
+        u32(3) + f32(1.0) + f32(2.0) + f32(3.0) + f32(4.0) + f32(5.0) + f32(6.0))
     get_dc = emfplus_record(EMFPLUS_GET_DC, 0x0000, b"")
     eof_plus = emfplus_record(EMFPLUS_END_OF_FILE, 0x0000, b"")
     comment = emf_comment(header + draw_lines + get_dc + eof_plus)
@@ -154,7 +154,7 @@ def wmf_body():
     """Shared WMF record sequence: pen, polygon, polyline, ellipse, pixel."""
     return [
         # Pen object: PenStyle, PointS width, ColorRef.
-        wmf_record(0x01FA, u16(0) + point_s(2, 0) + bytes((0xFF, 0x00, 0x00, 0x00))),
+        wmf_record(0x02FA, u16(0) + point_s(2, 0) + bytes((0xFF, 0x00, 0x00, 0x00))),
         # LogBrush object: BrushStyle, ColorRef, BrushHatch.
         wmf_record(0x02FC, u16(0) + bytes((0xFF, 0x00, 0x00, 0x00)) + u16(0)),
         wmf_record(0x012D, u16(0)),                                              # SELECTOBJECT
