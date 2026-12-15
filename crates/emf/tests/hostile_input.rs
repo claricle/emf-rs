@@ -110,6 +110,26 @@ fn enormous_record_sizes_are_typed_errors_without_large_allocations() {
 }
 
 #[test]
+fn mismatched_record_counts_round_trip_with_bounded_allocations() {
+    for declared in [u32::MAX, 0] {
+        let mut bytes = MINIMAL.to_vec();
+        // EMR_HEADER.nRecords is metadata, even when it disagrees with the file.
+        bytes[52..56].copy_from_slice(&declared.to_le_bytes());
+
+        for parse in [emf::parse, emf::parse_exact] {
+            let (result, allocated) = measured(|| std::panic::catch_unwind(|| parse(&bytes)));
+            assert!(allocated <= ALLOCATION_BUDGET);
+            let document = result
+                .expect("a mismatched record count must not panic")
+                .expect("a mismatched record count is accepted");
+            let emf = document.as_emf().expect("minimal.emf is an EMF");
+            assert_eq!(emf.header().records(), declared);
+            assert_eq!(document.to_bytes(), bytes);
+        }
+    }
+}
+
+#[test]
 fn allocation_accounting_covers_zeroed_and_reallocated_memory_and_resets() {
     let (_, allocated) = measured(|| unsafe {
         let layout = Layout::from_size_align(16, 8).unwrap();
