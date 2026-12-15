@@ -12,6 +12,13 @@ libfuzzer-sys = "0.4"
 emf = { path = "../crates/emf" }
 
 [[bin]]
+name = "parse"
+path = "fuzz_targets/parse.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "parse_records"
 path = "fuzz_targets/parse_records.rs"
 test = false
