@@ -80,6 +80,18 @@ Not implemented: the remaining 45 WMF record types, the EMF+ record types listed
 above, bitmap and region-data decoding beyond the record fields, and any
 rendering.
 
+== Lineage
+
+This repository is not the engine the `emf` gem currently runs. The gem,
+https://github.com/claricle/emf-ruby[claricle/emf-ruby], vendors its own
+workspace under `emf-rs/`, described by its manifest
+https://github.com/claricle/emf-ruby/blob/main/emf-rs/LINEAGE.yml[`emf-rs/LINEAGE.yml`].
+That vendored engine has a different ABI (the snapshot ABI) and ships
+`claricle-dib`, which carries the DIB DoS fix from claricle/emf#103. The gem
+binds this repository's record ABI only at a pinned revision. Convergence of
+the two is tracked in
+https://github.com/claricle/emf-ruby/issues/105[claricle/emf-ruby#105].
+
 == Plan
 
 claricle/emf#15 tracks the port: parity with the Ruby parser across
