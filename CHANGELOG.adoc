@@ -36,7 +36,7 @@ No release has been published yet; the workspace version is still `0.1.0`.
 
 * The crate `emf-core` is now `emf`.
 * The crate `emf` is now `eikogram-emf-core`; the repository URL is
-  `eikogram/eikogram-emf-rs`.
+  `eikogram/eikogram-emf`.
 * Relicensed under BSD 3-Clause.
 
 === Fixed

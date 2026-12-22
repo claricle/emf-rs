@@ -11,7 +11,7 @@ version = "0.1.0"
 edition = "2021"
 authors = ["Ribose Inc. <open.source@ribose.com>"]
 license = "BSD-3-Clause"
-repository = "https://github.com/eikogram/eikogram-emf-rs"
+repository = "https://github.com/eikogram/eikogram-emf"
 
 [workspace.dependencies]
 # Shared dependencies (bindata-compatible record decoding lives here)
