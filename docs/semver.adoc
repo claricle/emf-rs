@@ -9,7 +9,7 @@ Before 1.0.0 the usual semver rule applies: the minor number carries breaking
 changes and the patch number carries fixes. This policy describes what 1.0.0 and
 later promise.
 
-== The `emf` crate API
+== The `eikogram-emf-core` crate API
 
 Breaking (major bump):
 

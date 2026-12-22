@@ -5,8 +5,8 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use emf::emf::records::{CommentRecord, EmfRecord};
-use emf::{Format, Metafile, WmfRecord};
+use eikogram_emf_core::emf::records::{CommentRecord, EmfRecord};
+use eikogram_emf_core::{Format, Metafile, WmfRecord};
 
 /// Fixtures that parse: real files from the emf gem plus generated ones.
 const VALID: &[&str] = &[
@@ -42,7 +42,7 @@ fn read(relative: &str) -> Vec<u8> {
 }
 
 fn parse(bytes: &[u8]) -> Metafile {
-    emf::parse(bytes).unwrap_or_else(|error| panic!("parse failed: {error}"))
+    eikogram_emf_core::parse(bytes).unwrap_or_else(|error| panic!("parse failed: {error}"))
 }
 
 fn every_fixture(kind: &str, extension: &str) -> Vec<String> {
@@ -98,7 +98,7 @@ fn every_synth_fixture_parses_or_reports_a_typed_error() {
     // `corrupt.rs`.
     for name in every_fixture("synth", ".emf") {
         let bytes = read(&format!("synth/{name}"));
-        let result = emf::parse(&bytes);
+        let result = eikogram_emf_core::parse(&bytes);
         let padded = name.contains("trailing");
         let corrupt = !padded
             && (name.starts_with("bad-")
@@ -120,7 +120,7 @@ fn every_synth_fixture_parses_or_reports_a_typed_error() {
 
     for name in every_fixture("synth", ".wmf") {
         let bytes = read(&format!("synth/{name}"));
-        let result = emf::parse(&bytes);
+        let result = eikogram_emf_core::parse(&bytes);
         // Only the corrupt WMF variants carry the `wmf-` prefix, and one of
         // them is padded rather than malformed.
         let corrupt = name.starts_with("wmf-") && !name.contains("trailing");
@@ -210,12 +210,13 @@ fn the_emf_plus_streams_of_the_corpus_frame_exactly() {
         for record in stream.records() {
             assert_eq!(
                 record.data().len() as u32,
-                record.size() - emf::emf_plus::RECORD_HEADER_SIZE as u32,
+                record.size() - eikogram_emf_core::emf_plus::RECORD_HEADER_SIZE as u32,
                 "frame of {:?} in {path}",
                 record.record_type_name()
             );
             assert!(
-                record.data_size() <= record.size() - emf::emf_plus::RECORD_HEADER_SIZE as u32,
+                record.data_size()
+                    <= record.size() - eikogram_emf_core::emf_plus::RECORD_HEADER_SIZE as u32,
                 "data size of {:?} in {path}",
                 record.record_type_name()
             );
@@ -242,7 +243,7 @@ fn only_the_emf_plus_comments_expose_a_stream() {
 
     let mut emf_plus_comments = 0usize;
     for comment in comments {
-        let is_emf_plus = comment.identifier() == Some(emf::emf::EMF_PLUS_IDENTIFIER);
+        let is_emf_plus = comment.identifier() == Some(eikogram_emf_core::emf::EMF_PLUS_IDENTIFIER);
         assert_eq!(
             comment.emf_plus_data().is_some(),
             is_emf_plus,

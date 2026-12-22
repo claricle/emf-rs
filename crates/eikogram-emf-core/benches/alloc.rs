@@ -1,4 +1,4 @@
-//! Run with `cargo bench -p emf --bench alloc`. Stdout is one JSON document.
+//! Run with `cargo bench -p eikogram-emf-core --bench alloc`. Stdout is one JSON document.
 //! Counts successful allocation requests (including reallocations), requested
 //! bytes, and peak live requested bytes, not RSS or allocator bookkeeping.
 //! This binary is deliberately single-threaded: only allocations created and
@@ -142,13 +142,17 @@ fn main() {
     ];
     let mut rows = Vec::new();
     for &(name, bytes) in fixtures {
-        let document = emf::parse(bytes).expect("valid benchmark fixture");
+        let document = eikogram_emf_core::parse(bytes).expect("valid benchmark fixture");
         assert_eq!(
             document.to_bytes(),
             bytes,
             "fixture must round-trip: {name}"
         );
-        let parse = measure(|| drop(black_box(emf::parse(black_box(bytes)).unwrap())));
+        let parse = measure(|| {
+            drop(black_box(
+                eikogram_emf_core::parse(black_box(bytes)).unwrap(),
+            ))
+        });
         let serialize = measure(|| drop(black_box(black_box(&document).to_bytes())));
         for (operation, result) in [("parse", parse), ("to_bytes", serialize)] {
             assert!(result.allocations > 0 && result.peak_bytes > 0);

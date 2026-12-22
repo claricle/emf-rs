@@ -6,7 +6,7 @@ re-running this script never produces a diff. The corrupt variants are
 derived from `minimal.emf` by a single deliberate defect each, which gives
 the error-taxonomy tests a one-defect-per-file corpus.
 
-Run from anywhere:  python3 crates/emf/tests/fixtures/gen/synthesize.py
+Run from anywhere:  python3 crates/eikogram-emf-core/tests/fixtures/gen/synthesize.py
 """
 
 import os

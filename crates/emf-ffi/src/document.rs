@@ -1,4 +1,4 @@
-use emf::{EmfRecord, Format, Metafile, ParseError};
+use eikogram_emf_core::{EmfRecord, Format, Metafile, ParseError};
 
 /// A parsed metafile behind an opaque handle.
 ///
@@ -37,7 +37,7 @@ impl Document {
     /// Parses a metafile, keeping the error for the caller to report.
     pub(crate) fn parse(data: &[u8]) -> Result<Self, ParseError> {
         Ok(Self {
-            metafile: emf::parse(data)?,
+            metafile: eikogram_emf_core::parse(data)?,
         })
     }
 
@@ -77,14 +77,12 @@ impl Document {
     /// fields, re-encoded from the decoded fields.
     pub(crate) fn record_payload(&self, index: usize) -> Option<Vec<u8>> {
         match &self.metafile {
-            Metafile::Wmf(document) => document
-                .records()
-                .get(index)
-                .map(|record| record.to_bytes()[emf::wmf::RECORD_HEADER_SIZE..].to_vec()),
-            Metafile::Emf(document) => document
-                .records()
-                .get(index)
-                .map(|record| record.to_bytes()[emf::emf::RECORD_HEADER_SIZE..].to_vec()),
+            Metafile::Wmf(document) => document.records().get(index).map(|record| {
+                record.to_bytes()[eikogram_emf_core::wmf::RECORD_HEADER_SIZE..].to_vec()
+            }),
+            Metafile::Emf(document) => document.records().get(index).map(|record| {
+                record.to_bytes()[eikogram_emf_core::emf::RECORD_HEADER_SIZE..].to_vec()
+            }),
         }
     }
 

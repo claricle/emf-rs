@@ -52,7 +52,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v6
         with:
-          repository: claricle/emf-testsuite
+          repository: eikogram/eikogram-emf-testsuite
           path: emf-testsuite
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable

@@ -1,6 +1,6 @@
 # Test fixtures
 
-Binary fixtures for the `emf` crate's test-suite, in three groups.
+Binary fixtures for the `eikogram-emf-core` crate's test-suite, in three groups.
 
 ## `emf/valid/`, `wmf/valid/` — real files
 
@@ -47,7 +47,7 @@ standard library and no clock or randomness, so re-running it never produces a
 diff:
 
 ```sh
-python3 crates/emf/tests/fixtures/gen/synthesize.py
+python3 crates/eikogram-emf-core/tests/fixtures/gen/synthesize.py
 ```
 
 `minimal.emf`, `emfplus-dual.emf`, `placeable-polygon.wmf`,
@@ -91,8 +91,8 @@ the reference generation used Ruby **3.4.8**.
 
 ```sh
 gem install emf -v 0.2.1
-EMF_BACKEND=ruby ruby crates/emf/tests/fixtures/gen/ruby_golden.rb
-cargo test -p emf --test serialize_parity
+EMF_BACKEND=ruby ruby crates/eikogram-emf-core/tests/fixtures/gen/ruby_golden.rb
+cargo test -p eikogram-emf-core --test serialize_parity
 ```
 
 Goldens mirror the input paths inside `golden/`, appending `.ruby.bin` (for

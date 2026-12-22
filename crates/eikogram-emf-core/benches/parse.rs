@@ -1,4 +1,4 @@
-//! Run with `cargo bench -p emf --bench parse`.
+//! Run with `cargo bench -p eikogram-emf-core --bench parse`.
 use criterion::{black_box, criterion_group, criterion_main, BenchmarkId, Criterion, Throughput};
 
 const FIXTURES: &[(&str, &[u8])] = &[
@@ -19,7 +19,7 @@ const FIXTURES: &[(&str, &[u8])] = &[
 fn benchmarks(c: &mut Criterion) {
     let mut group = c.benchmark_group("metafile");
     for &(name, bytes) in FIXTURES {
-        let document = emf::parse(bytes).expect("valid benchmark fixture");
+        let document = eikogram_emf_core::parse(bytes).expect("valid benchmark fixture");
         assert_eq!(
             document.to_bytes(),
             bytes,
@@ -27,7 +27,7 @@ fn benchmarks(c: &mut Criterion) {
         );
         group.throughput(Throughput::Bytes(bytes.len() as u64));
         group.bench_with_input(BenchmarkId::new("parse", name), &bytes, |b, bytes| {
-            b.iter(|| emf::parse(black_box(bytes)).unwrap());
+            b.iter(|| eikogram_emf_core::parse(black_box(bytes)).unwrap());
         });
         group.bench_function(BenchmarkId::new("to_bytes", name), |b| {
             b.iter(|| black_box(&document).to_bytes());

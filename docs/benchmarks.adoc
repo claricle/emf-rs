@@ -34,8 +34,8 @@ measurement. Counts depend on the target's data layout.
 |placeable-line.wmf |to_bytes |76 |156.131 |128 |248 |5
 |===
 
-These are every fixture and operation in `crates/emf/benches/parse.rs` and
-`crates/emf/benches/alloc.rs`. Both benches assert fixture byte round-trips.
+These are every fixture and operation in `crates/eikogram-emf-core/benches/parse.rs` and
+`crates/eikogram-emf-core/benches/alloc.rs`. Both benches assert fixture byte round-trips.
 The allocation bench also checks its counter against known allocation,
 reallocation, deallocation and reset operations before measuring the fixtures.
 
@@ -51,8 +51,8 @@ uname -a
 # Record CPU model, core count and RAM too (lscpu/free on Linux,
 # system_profiler SPHardwareDataType on macOS).
 export CARGO_TARGET_DIR="$PWD/target/benchmark-recording"
-cargo bench -p emf --bench parse -- --noplot
-cargo bench -p emf --bench alloc > "$CARGO_TARGET_DIR/alloc.json"
+cargo bench -p eikogram-emf-core --bench parse -- --noplot
+cargo bench -p eikogram-emf-core --bench alloc > "$CARGO_TARGET_DIR/alloc.json"
 python3 - <<'PY'
 import json
 import os
@@ -108,8 +108,8 @@ PR comments or gh-pages updates. No custom token or secret is required.
 
 == Check that a regression is rejected
 
-In a disposable checkout, add this line at the start of `emf::parse` in
-`crates/emf/src/lib.rs`:
+In a disposable checkout, add this line at the start of `eikogram_emf_core::parse` in
+`crates/eikogram-emf-core/src/lib.rs`:
 
 [source,rust]
 ----

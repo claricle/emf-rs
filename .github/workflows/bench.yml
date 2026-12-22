@@ -43,8 +43,8 @@ jobs:
               cd "$revision"
               # Separate output directories prevent stale Criterion data or binaries.
               export CARGO_TARGET_DIR="$GITHUB_WORKSPACE/results/$revision/target"
-              cargo bench -p emf --bench parse -- --noplot
-              cargo bench -p emf --bench alloc > "$GITHUB_WORKSPACE/results/$revision/alloc.json"
+              cargo bench -p eikogram-emf-core --bench parse -- --noplot
+              cargo bench -p eikogram-emf-core --bench alloc > "$GITHUB_WORKSPACE/results/$revision/alloc.json"
             )
           done
       - name: Compare time and peak allocation (including gate self-tests)

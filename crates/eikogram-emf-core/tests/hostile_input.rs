@@ -3,7 +3,7 @@
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 
-use emf::ParseError;
+use eikogram_emf_core::ParseError;
 
 const MINIMAL: &[u8] = include_bytes!("fixtures/synth/minimal.emf");
 // Generous for a sub-KiB fixture, but small enough to fail safely before an
@@ -73,7 +73,7 @@ fn measured<T>(operation: impl FnOnce() -> T) -> (T, usize) {
 }
 
 fn assert_rejected(bytes: &[u8], expected: ParseError) {
-    for parse in [emf::parse, emf::parse_exact] {
+    for parse in [eikogram_emf_core::parse, eikogram_emf_core::parse_exact] {
         let (result, allocated) = measured(|| std::panic::catch_unwind(|| parse(bytes)));
         assert!(allocated <= ALLOCATION_BUDGET);
         assert_eq!(
@@ -116,7 +116,7 @@ fn mismatched_record_counts_round_trip_with_bounded_allocations() {
         // EMR_HEADER.nRecords is metadata, even when it disagrees with the file.
         bytes[52..56].copy_from_slice(&declared.to_le_bytes());
 
-        for parse in [emf::parse, emf::parse_exact] {
+        for parse in [eikogram_emf_core::parse, eikogram_emf_core::parse_exact] {
             let (result, allocated) = measured(|| std::panic::catch_unwind(|| parse(&bytes)));
             assert!(allocated <= ALLOCATION_BUDGET);
             let document = result

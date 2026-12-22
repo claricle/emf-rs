@@ -15,7 +15,7 @@ fn read(relative: &str) -> Vec<u8> {
 
 fn serialized(relative: &str) -> (Vec<u8>, Vec<u8>) {
     let input = read(relative);
-    let rust = emf::parse(&input)
+    let rust = eikogram_emf_core::parse(&input)
         .unwrap_or_else(|error| panic!("cannot parse {relative}: {error}"))
         .to_bytes();
     let ruby = read(&format!("golden/{relative}.ruby.bin"));

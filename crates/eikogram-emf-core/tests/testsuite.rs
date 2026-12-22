@@ -65,7 +65,7 @@ fn the_shared_corpus_matches_the_emf_r_oracle() {
             panic!("{relative}: missing from the manifest");
         };
         let bytes = fs::read(&path).expect("fixture is readable");
-        let result = emf::parse(&bytes);
+        let result = eikogram_emf_core::parse(&bytes);
         checked += 1;
 
         let parsed = entry["parsed"].as_bool().expect("manifest parsed flag");

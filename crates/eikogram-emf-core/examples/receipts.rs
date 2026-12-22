@@ -1,4 +1,4 @@
-//! Emits the measured correctness receipt of the `emf` crate as JSON.
+//! Emits the measured correctness receipt of the `eikogram-emf-core` crate as JSON.
 //!
 //! ```sh
 //! cargo run --example receipts                       # the receipt, on stdout
@@ -11,8 +11,8 @@
 //! when the arguments are wrong.
 //!
 //! Every count in the document is measured rather than asserted: see
-//! [`emf::receipts`] for what is measured, and for what is deliberately left
-//! out because it cannot be.
+//! [`eikogram_emf_core::receipts`] for what is measured, and for what is
+//! deliberately left out because it cannot be.
 
 use std::env;
 use std::fs;
@@ -78,7 +78,7 @@ fn parse_arguments(arguments: &[String]) -> Result<Request, String> {
 
 /// Measures the receipt and writes it where it was asked for.
 fn emit(request: &Request) -> io::Result<()> {
-    let receipt = emf::receipts::document(&request.corpus, &request.fuzz_targets)?;
+    let receipt = eikogram_emf_core::receipts::document(&request.corpus, &request.fuzz_targets)?;
     let mut text = receipt.to_string();
     text.push('\n');
     match &request.out {

@@ -26,7 +26,7 @@
 //! let corpus = Path::new("tests/fixtures");
 //! let targets = Path::new("../../fuzz/fuzz_targets");
 //! if corpus.is_dir() && targets.is_dir() {
-//!     let receipt = emf::receipts::document(corpus, targets)?;
+//!     let receipt = eikogram_emf_core::receipts::document(corpus, targets)?;
 //!     assert!(receipt.to_string().starts_with("{\"schema\":1,"));
 //! }
 //! # Ok::<(), std::io::Error>(())

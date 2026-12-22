@@ -23,8 +23,8 @@
 //!
 //! ```
 //! let bytes = std::fs::read("tests/fixtures/emf/valid/test-030.emf")?;
-//! let metafile = emf::parse(&bytes)?;
-//! assert_eq!(metafile.format(), emf::Format::Emf);
+//! let metafile = eikogram_emf_core::parse(&bytes)?;
+//! assert_eq!(metafile.format(), eikogram_emf_core::Format::Emf);
 //! assert_eq!(metafile.to_bytes(), bytes);
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
