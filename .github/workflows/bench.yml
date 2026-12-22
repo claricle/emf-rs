@@ -43,8 +43,11 @@ jobs:
               cd "$revision"
               # Separate output directories prevent stale Criterion data or binaries.
               export CARGO_TARGET_DIR="$GITHUB_WORKSPACE/results/$revision/target"
-              cargo bench -p eikogram-emf-core --bench parse -- --noplot
-              cargo bench -p eikogram-emf-core --bench alloc > "$GITHUB_WORKSPACE/results/$revision/alloc.json"
+              # Look up the crate by its bench target: the base revision may
+              # predate a crate rename (eikogram-emf-core was emf).
+              pkg=$(cargo metadata --no-deps --format-version 1 | python3 -c 'import json,sys; m=json.load(sys.stdin); print(next(p["name"] for p in m["packages"] if any(t["kind"]==["bench"] and t["name"]=="parse" for t in p["targets"])))')
+              cargo bench -p "$pkg" --bench parse -- --noplot
+              cargo bench -p "$pkg" --bench alloc > "$GITHUB_WORKSPACE/results/$revision/alloc.json"
             )
           done
       - name: Compare time and peak allocation (including gate self-tests)
