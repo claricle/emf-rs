@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v6
       - uses: actions/checkout@v6
         with:
-          repository: claricle/emf-testsuite
+          repository: eikogram/eikogram-emf-testsuite
           path: emf-testsuite
       - uses: dtolnay/rust-toolchain@stable
         with:

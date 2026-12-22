@@ -7,7 +7,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use emf::{Format, Metafile, ParseError};
+use eikogram_emf_core::{Format, Metafile, ParseError};
 
 const FIXTURES: &[&str] = &[
     "emf/valid/test-030.emf",
@@ -33,7 +33,7 @@ fn read(relative: &str) -> Vec<u8> {
 }
 
 fn parse_quietly(bytes: &[u8]) -> Result<Metafile, ParseError> {
-    std::panic::catch_unwind(|| emf::parse(bytes)).expect("the parser must not panic")
+    std::panic::catch_unwind(|| eikogram_emf_core::parse(bytes)).expect("the parser must not panic")
 }
 
 #[test]
@@ -46,10 +46,10 @@ fn saved_fuzz_regressions_never_panic() {
             } else if path.file_name().unwrap() != ".keep" {
                 let bytes = fs::read(&path).expect("cannot read regression input");
                 let result = std::panic::catch_unwind(|| {
-                    if let Ok(document) = emf::parse(&bytes) {
+                    if let Ok(document) = eikogram_emf_core::parse(&bytes) {
                         let _ = document.to_bytes();
                     }
-                    if let Ok(document) = emf::parse_exact(&bytes) {
+                    if let Ok(document) = eikogram_emf_core::parse_exact(&bytes) {
                         assert_eq!(document.to_bytes(), bytes);
                     }
                 });

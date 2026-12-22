@@ -31,7 +31,7 @@ jobs:
 
       - uses: actions/checkout@v6
         with:
-          repository: claricle/emf-testsuite
+          repository: eikogram/eikogram-emf-testsuite
           path: emf-testsuite
           persist-credentials: false
 
@@ -44,8 +44,8 @@ jobs:
 
       - name: Replay regressions and check hostile-input allocation bounds
         run: |
-          cargo test -p emf --test hostile_input
-          cargo test -p emf --test robustness saved_fuzz_regressions_never_panic
+          cargo test -p eikogram-emf-core --test hostile_input
+          cargo test -p eikogram-emf-core --test robustness saved_fuzz_regressions_never_panic
 
       - name: Seed from the shared testsuite and committed fixtures
         env:
@@ -61,7 +61,7 @@ jobs:
           destination.mkdir(parents=True, exist_ok=True)
           suite = Path('emf-testsuite/corpus')
           assert suite.is_dir(), 'shared testsuite corpus is missing'
-          for source in (suite, Path('crates/emf/tests/fixtures')):
+          for source in (suite, Path('crates/eikogram-emf-core/tests/fixtures')):
               count = 0
               for path in source.rglob('*'):
                   if path.is_file() and path.suffix.lower() in ('.emf', '.wmf'):

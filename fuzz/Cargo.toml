@@ -9,7 +9,7 @@ cargo-fuzz = true
 
 [dependencies]
 libfuzzer-sys = "0.4"
-emf = { path = "../crates/emf" }
+eikogram-emf-core = { path = "../crates/eikogram-emf-core" }
 
 [[bin]]
 name = "parse"

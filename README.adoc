@@ -1,17 +1,17 @@
 = emf-rs
 
 Rust workspace for the EMF/EMF+/WMF metafile parser — the native core
-for the https://github.com/claricle/emf[emf] gem, mirroring the
+for the https://github.com/eikogram/eikogram-emf-ruby[eikogram-emf] gem, mirroring the
 https://github.com/parsanol/parsanol-rs[parsanol rust/ruby pair] structure.
 
 == Crates
 
-* `emf` — the record parser and typed record model
-* `emf-ffi` — C ABI surface for the emf gem's binding
+* `eikogram-emf-core` — the record parser and typed record model
+* `emf-ffi` — C ABI surface for the eikogram-emf gem's binding
 
 == Capability
 
-`emf::parse` detects the format of a byte slice and returns a
+`eikogram_emf_core::parse` detects the format of a byte slice and returns a
 https://doc.rust-lang.org/std/result/[`Result`] of a `Metafile`, which is
 either a `WmfDocument` or an `EmfDocument`. Both serialize back to the bytes
 they were parsed from through `to_bytes()` and `write_to(&mut impl Write)`.
@@ -82,19 +82,19 @@ rendering.
 
 == Lineage
 
-This repository is not the engine the `emf` gem currently runs. The gem,
-https://github.com/claricle/emf-ruby[claricle/emf-ruby], vendors its own
+This repository is not the engine the `eikogram-emf` gem currently runs. The gem,
+https://github.com/eikogram/eikogram-emf-ruby[eikogram/eikogram-emf-ruby], vendors its own
 workspace under `emf-rs/`, described by its manifest
-https://github.com/claricle/emf-ruby/blob/main/emf-rs/LINEAGE.yml[`emf-rs/LINEAGE.yml`].
+https://github.com/eikogram/eikogram-emf-ruby/blob/main/emf-rs/LINEAGE.yml[`emf-rs/LINEAGE.yml`].
 That vendored engine has a different ABI (the snapshot ABI) and ships
-`claricle-dib`, which carries the DIB DoS fix from claricle/emf#103. The gem
+`eikopixel-dib`, which carries the DIB DoS fix from eikogram/eikogram-emf-ruby#103. The gem
 binds this repository's record ABI only at a pinned revision. Convergence of
 the two is tracked in
-https://github.com/claricle/emf-ruby/issues/105[claricle/emf-ruby#105].
+https://github.com/eikogram/eikogram-emf-ruby/issues/105[eikogram/eikogram-emf-ruby#105].
 
 == Plan
 
-claricle/emf#15 tracks the port: parity with the Ruby parser across
+eikogram/eikogram-emf-ruby#15 tracks the port: parity with the Ruby parser across
 the fixture corpus, the corrupted-resilience fixtures as fuzz target,
-and precompiled platform gems vendored for the emf gem (leptris-style
+and precompiled platform gems vendored for the eikogram-emf gem (leptris-style
 shipping model).

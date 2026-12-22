@@ -29,7 +29,7 @@ pub(crate) fn set(message: impl Into<String>) {
 }
 
 /// Records a parse error.
-pub(crate) fn set_parse_error(error: &emf::ParseError) {
+pub(crate) fn set_parse_error(error: &eikogram_emf_core::ParseError) {
     set(error.to_string());
 }
 

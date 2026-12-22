@@ -17,9 +17,9 @@ use emf_ffi::{
 
 fn fixture_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../emf/tests/fixtures")
+        .join("../eikogram-emf-core/tests/fixtures")
         .canonicalize()
-        .expect("the emf crate's fixture directory")
+        .expect("the eikogram-emf-core crate's fixture directory")
 }
 
 fn read(relative: &str) -> Vec<u8> {

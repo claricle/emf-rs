@@ -6,7 +6,7 @@ python3 - <<'PY'
 import hashlib
 from pathlib import Path
 
-fixtures = Path('../crates/emf/tests/fixtures')
+fixtures = Path('../crates/eikogram-emf-core/tests/fixtures')
 targets = ('parse_records', 'roundtrip', 'parse_exact')
 for target in targets:
     Path('corpus', target).mkdir(parents=True, exist_ok=True)

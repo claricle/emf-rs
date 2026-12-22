@@ -4,7 +4,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use emf::{Format, ParseError};
+use eikogram_emf_core::{Format, ParseError};
 
 fn fixture_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures")
@@ -17,14 +17,15 @@ fn read(relative: &str) -> Vec<u8> {
 
 /// Parses inside `catch_unwind`, so a panic fails the test instead of
 /// unwinding the harness.
-fn parse_quietly(bytes: &[u8]) -> Result<emf::Metafile, ParseError> {
-    std::panic::catch_unwind(|| emf::parse(bytes))
+fn parse_quietly(bytes: &[u8]) -> Result<eikogram_emf_core::Metafile, ParseError> {
+    std::panic::catch_unwind(|| eikogram_emf_core::parse(bytes))
         .expect("the parser must not panic on corrupt input")
 }
 
 /// Parses strictly inside `catch_unwind`, rejecting bytes after the EOF record.
-fn parse_exactly(bytes: &[u8]) -> Result<emf::Metafile, ParseError> {
-    std::panic::catch_unwind(|| emf::parse_exact(bytes)).expect("the parser must not panic")
+fn parse_exactly(bytes: &[u8]) -> Result<eikogram_emf_core::Metafile, ParseError> {
+    std::panic::catch_unwind(|| eikogram_emf_core::parse_exact(bytes))
+        .expect("the parser must not panic")
 }
 
 #[test]
@@ -89,7 +90,7 @@ fn a_corrupt_record_payload_is_preserved_instead_of_failing() {
         .records()
         .iter()
         .filter(|record| {
-            matches!(record, emf::EmfRecord::Generic(generic) if generic.record_type() == 87)
+            matches!(record, eikogram_emf_core::EmfRecord::Generic(generic) if generic.record_type() == 87)
         })
         .count();
     assert_eq!(overruns, 1, "the overrunning EMR_POLYLINE16 stays generic");

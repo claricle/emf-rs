@@ -1,4 +1,4 @@
-//! C ABI over the `emf` metafile parser, for the emf gem's native binding.
+//! C ABI over the `eikogram-emf-core` metafile parser, for the emf gem's native binding.
 //!
 //! The surface follows the opaque-handle-plus-buffer-protocol shape: a caller
 //! parses bytes into a [`Document`] handle, questions it by index, and releases

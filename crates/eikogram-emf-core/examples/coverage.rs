@@ -12,7 +12,7 @@ use std::io::{self, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use emf::coverage::Coverage;
+use eikogram_emf_core::coverage::Coverage;
 
 fn main() -> ExitCode {
     let paths: Vec<PathBuf> = env::args_os().skip(1).map(PathBuf::from).collect();
@@ -37,7 +37,7 @@ fn report(paths: &[PathBuf]) -> io::Result<Coverage> {
         let bytes = fs::read(path).map_err(|error| {
             io::Error::new(error.kind(), format!("{}: {error}", path.display()))
         })?;
-        let metafile = emf::parse(&bytes).map_err(|error| {
+        let metafile = eikogram_emf_core::parse(&bytes).map_err(|error| {
             io::Error::new(
                 io::ErrorKind::InvalidData,
                 format!("{}: {error}", path.display()),

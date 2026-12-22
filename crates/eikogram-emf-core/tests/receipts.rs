@@ -6,9 +6,9 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use emf::emf_plus::EmfPlusBodyKind;
-use emf::receipts::SCHEMA;
-use emf::{receipts, TYPED_RECORD_TYPES as EMF_RECORD_TYPES};
+use eikogram_emf_core::emf_plus::EmfPlusBodyKind;
+use eikogram_emf_core::receipts::SCHEMA;
+use eikogram_emf_core::{receipts, TYPED_RECORD_TYPES as EMF_RECORD_TYPES};
 
 use Json::{Array, Bool, Number, Object, String as Text};
 
@@ -84,7 +84,10 @@ fn the_receipt_declares_the_schema_it_is_written_for() {
         ["schema", "engine", "version", "coverage", "corpus", "fuzz"]
     );
     assert_eq!(get(&receipt, &["schema"]), Some(&Number(u64::from(SCHEMA))));
-    assert_eq!(get(&receipt, &["engine"]), Some(&Text(String::from("emf"))));
+    assert_eq!(
+        get(&receipt, &["engine"]),
+        Some(&Text(String::from("eikogram-emf-core")))
+    );
     assert_eq!(
         get(&receipt, &["version"]),
         Some(&Text(String::from(env!("CARGO_PKG_VERSION"))))
@@ -121,10 +124,16 @@ fn the_coverage_counts_equal_what_the_registries_report() {
     let wmf_rows = rows(&receipt, "wmf");
     assert_eq!(
         count(&receipt, "wmf", "typed"),
-        emf::wmf::TYPED_RECORD_TYPES.len()
+        eikogram_emf_core::wmf::TYPED_RECORD_TYPES.len()
     );
-    assert_eq!(wmf_rows.len(), emf::wmf::TYPED_RECORD_TYPES.len());
-    for (row, record_type) in wmf_rows.iter().zip(emf::wmf::TYPED_RECORD_TYPES.iter()) {
+    assert_eq!(
+        wmf_rows.len(),
+        eikogram_emf_core::wmf::TYPED_RECORD_TYPES.len()
+    );
+    for (row, record_type) in wmf_rows
+        .iter()
+        .zip(eikogram_emf_core::wmf::TYPED_RECORD_TYPES.iter())
+    {
         assert_eq!(
             member(row, "code"),
             Some(&Number(u64::from(record_type.code)))
@@ -140,13 +149,19 @@ fn the_coverage_counts_equal_what_the_registries_report() {
     // EMF+: the model names more record types than it decodes the bodies of,
     // and the receipt counts the ones it decodes.
     let emf_plus_rows = rows(&receipt, "emfplus");
-    let decodable = emf::emf_plus::RECORD_TYPES
+    let decodable = eikogram_emf_core::emf_plus::RECORD_TYPES
         .iter()
         .filter(|record_type| record_type.body != EmfPlusBodyKind::Undecoded)
         .count();
     assert_eq!(count(&receipt, "emfplus", "typed"), decodable);
-    assert_eq!(emf_plus_rows.len(), emf::emf_plus::RECORD_TYPES.len());
-    for (row, record_type) in emf_plus_rows.iter().zip(emf::emf_plus::RECORD_TYPES.iter()) {
+    assert_eq!(
+        emf_plus_rows.len(),
+        eikogram_emf_core::emf_plus::RECORD_TYPES.len()
+    );
+    for (row, record_type) in emf_plus_rows
+        .iter()
+        .zip(eikogram_emf_core::emf_plus::RECORD_TYPES.iter())
+    {
         assert_eq!(
             member(row, "decodes_body"),
             Some(&Bool(record_type.body != EmfPlusBodyKind::Undecoded)),

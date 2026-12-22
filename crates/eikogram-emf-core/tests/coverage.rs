@@ -1,8 +1,8 @@
 use std::fs;
 use std::path::Path;
 
-use emf::coverage::{record_types, Coverage, RecordCoverage};
-use emf::{Format, Metafile};
+use eikogram_emf_core::coverage::{record_types, Coverage, RecordCoverage};
+use eikogram_emf_core::{Format, Metafile};
 use serde_json::{json, Value};
 
 fn read(path: &str) -> Vec<u8> {
@@ -16,7 +16,7 @@ fn read(path: &str) -> Vec<u8> {
 
 fn measure(bytes: &[u8]) -> Coverage {
     let mut coverage = Coverage::default();
-    coverage.add(&emf::parse(bytes).unwrap());
+    coverage.add(&eikogram_emf_core::parse(bytes).unwrap());
     coverage
 }
 
@@ -188,9 +188,9 @@ fn spec_tables_cover_all_types_and_use_the_decoder_capabilities() {
     let wmf = record_types(Format::Wmf);
     assert_eq!(
         wmf.iter().filter(|entry| entry.decoded).count(),
-        emf::wmf::TYPED_RECORD_TYPES.len()
+        eikogram_emf_core::wmf::TYPED_RECORD_TYPES.len()
     );
-    for entry in emf::wmf::TYPED_RECORD_TYPES {
+    for entry in eikogram_emf_core::wmf::TYPED_RECORD_TYPES {
         assert!(wmf
             .iter()
             .any(|spec| spec.code & 0xff == u32::from(entry.code) & 0xff
@@ -199,14 +199,17 @@ fn spec_tables_cover_all_types_and_use_the_decoder_capabilities() {
     }
     let emf = record_types(Format::Emf);
     assert!(emf.iter().all(|entry| entry.decoded));
-    for entry in emf::emf::TYPED_RECORD_TYPES {
+    for entry in eikogram_emf_core::emf::TYPED_RECORD_TYPES {
         assert!(emf
             .iter()
             .any(|spec| spec.code == entry.code && spec.name == entry.name));
     }
-    assert_eq!(emf.len(), emf::emf::TYPED_RECORD_TYPES.len() + 1);
+    assert_eq!(
+        emf.len(),
+        eikogram_emf_core::emf::TYPED_RECORD_TYPES.len() + 1
+    );
     let plus = record_types(Format::EmfPlus);
-    for entry in emf::emf_plus::RECORD_TYPES {
+    for entry in eikogram_emf_core::emf_plus::RECORD_TYPES {
         let spec = plus
             .iter()
             .find(|spec| spec.code == u32::from(entry.code))
@@ -214,7 +217,7 @@ fn spec_tables_cover_all_types_and_use_the_decoder_capabilities() {
         assert_eq!(spec.name, entry.name);
         assert_eq!(
             spec.decoded,
-            entry.body != emf::emf_plus::EmfPlusBodyKind::Undecoded
+            entry.body != eikogram_emf_core::emf_plus::EmfPlusBodyKind::Undecoded
         );
     }
     assert!(
@@ -239,8 +242,8 @@ fn unseen_types_are_present_and_reports_are_stable() {
     assert!(empty.rows().all(|row| row.total() == 0));
     assert_eq!(report(&empty).as_array().unwrap().len(), 247);
 
-    let first = emf::parse(&read("emf/valid/test-065.emf")).unwrap();
-    let second = emf::parse(&read("wmf/valid/placeable-line.wmf")).unwrap();
+    let first = eikogram_emf_core::parse(&read("emf/valid/test-065.emf")).unwrap();
+    let second = eikogram_emf_core::parse(&read("wmf/valid/placeable-line.wmf")).unwrap();
     let mut forward = Coverage::default();
     forward.add(&first);
     forward.add(&second);
@@ -271,7 +274,7 @@ fn emf_with_records(records: &[Vec<u8>]) -> Metafile {
     for record in records {
         bytes.extend_from_slice(record);
     }
-    emf::parse(&minimal)
+    eikogram_emf_core::parse(&minimal)
         .unwrap()
         .as_emf()
         .unwrap()
@@ -283,7 +286,7 @@ fn emf_with_records(records: &[Vec<u8>]) -> Metafile {
     let size = bytes.len() as u32;
     bytes[48..52].copy_from_slice(&size.to_le_bytes());
     bytes[52..56].copy_from_slice(&(records.len() as u32 + 2).to_le_bytes());
-    emf::parse(&bytes).unwrap()
+    eikogram_emf_core::parse(&bytes).unwrap()
 }
 
 #[test]

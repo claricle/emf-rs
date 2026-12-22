@@ -1,6 +1,6 @@
 [package]
 name = "emf-ffi"
-description = "C ABI surface for emf (FFI consumers: emf gem bindings)"
+description = "C ABI surface for eikogram-emf-core (FFI consumers: emf gem bindings)"
 version.workspace = true
 edition.workspace = true
 authors.workspace = true
@@ -14,4 +14,4 @@ repository.workspace = true
 crate-type = ["cdylib", "staticlib", "rlib"]
 
 [dependencies]
-emf = { path = "../emf" }
+eikogram-emf-core = { path = "../eikogram-emf-core" }
