@@ -38,3 +38,10 @@ path = "fuzz_targets/parse_exact.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "parse_structured"
+path = "fuzz_targets/parse_structured.rs"
+test = false
+doc = false
+bench = false

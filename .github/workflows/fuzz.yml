@@ -25,7 +25,7 @@ jobs:
       matrix:
         # Roundtrip runs nightly only until the follow-up card lands:
         # 'Fix round-trip divergences found by the roundtrip fuzz target'.
-        target: ${{ fromJSON(github.event_name == 'schedule' && '["parse", "parse_records", "parse_exact", "roundtrip"]' || '["parse", "parse_records", "parse_exact"]') }}
+        target: ${{ fromJSON(github.event_name == 'schedule' && '["parse", "parse_records", "parse_exact", "parse_structured", "roundtrip"]' || '["parse", "parse_records", "parse_exact", "parse_structured"]') }}
     steps:
       - uses: actions/checkout@v6
 
