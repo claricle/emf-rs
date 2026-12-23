@@ -6,6 +6,9 @@ edition.workspace = true
 authors.workspace = true
 license.workspace = true
 repository.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
 
 [lib]
 # `cdylib` and `staticlib` are the artifacts the emf gem ships; `rlib` exists so
@@ -14,4 +17,4 @@ repository.workspace = true
 crate-type = ["cdylib", "staticlib", "rlib"]
 
 [dependencies]
-eikogram-emf-core = { path = "../eikogram-emf-core" }
+eikogram-emf-core = { path = "../eikogram-emf-core", version = "1.0.0" }

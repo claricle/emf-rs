@@ -5,9 +5,11 @@ All notable changes to emf-rs are recorded here. The format follows
 https://keepachangelog.com/en/1.1.0/[Keep a Changelog]; the versioning rules are
 in link:docs/semver.adoc[docs/semver.adoc].
 
-No release has been published yet; the workspace version is still `0.1.0`.
-
 == Unreleased
+
+== 1.0.0
+
+The first release. The workspace version is `1.0.0`.
 
 === Added
 
@@ -38,6 +40,8 @@ No release has been published yet; the workspace version is still `0.1.0`.
 * The crate `emf` is now `eikogram-emf-core`; the repository URL is
   `eikogram/eikogram-emf`.
 * Relicensed under BSD 3-Clause.
+* `emf_rs_version` reports the Cargo package version instead of a hard-coded
+  string.
 
 === Fixed
 

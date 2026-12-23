@@ -34,7 +34,7 @@ pub const EMF_KIND_EMF: u32 = DocumentKind::Emf as u32;
 pub const EMF_KIND_EMF_PLUS: u32 = DocumentKind::EmfPlus as u32;
 
 /// Version of the `eikogram-emf-core` crate this library wraps.
-static RS_VERSION: &[u8] = b"0.1.0\0";
+static RS_VERSION: &[u8] = concat!(env!("CARGO_PKG_VERSION"), "\0").as_bytes();
 
 /// Runs `body`, turning a panic into an error message and a default value.
 ///
