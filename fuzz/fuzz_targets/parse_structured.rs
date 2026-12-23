@@ -16,7 +16,7 @@
 //! is, and a crash artifact is replayed by the `saved_fuzz_regressions_never_panic`
 //! test once it is copied into `fuzz/regressions`.
 
-use emf::emf::{
+use eikogram_emf_core::emf::{
     EMF_PLUS_IDENTIFIER, EMF_SIGNATURE, EMR_COMMENT, EMR_EOF, EMR_HEADER, HEADER_FIXED_SIZE,
     RECORD_HEADER_SIZE,
 };
@@ -33,10 +33,10 @@ fuzz_target!(|data: &[u8]| {
     // ParseError is a normal outcome. A panic must still fail the run and leave
     // a replayable artifact, even with unwinding enabled.
     let result = std::panic::catch_unwind(|| {
-        if let Ok(metafile) = emf::parse(data) {
+        if let Ok(metafile) = eikogram_emf_core::parse(data) {
             let _ = metafile.to_bytes();
         }
-        let _ = emf::parse_exact(data);
+        let _ = eikogram_emf_core::parse_exact(data);
     });
     assert!(result.is_ok(), "structured metafile parsing panicked");
 });
