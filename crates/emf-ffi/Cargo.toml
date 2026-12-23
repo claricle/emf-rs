@@ -17,4 +17,4 @@ categories.workspace = true
 crate-type = ["cdylib", "staticlib", "rlib"]
 
 [dependencies]
-eikogram-emf-core = { path = "../eikogram-emf-core" }
+eikogram-emf-core = { path = "../eikogram-emf-core", version = "1.0.0" }
