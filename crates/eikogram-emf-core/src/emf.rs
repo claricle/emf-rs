@@ -399,6 +399,17 @@ impl EmfHeader {
             });
         }
 
+        // The fixed part is one of three lengths. A variable field that starts
+        // later (for example a description at offset 90) leaves the bytes in
+        // between in the variable part, so the header writes back as read.
+        let header_size = if header_size >= HEADER_EXTENSION2_SIZE {
+            HEADER_EXTENSION2_SIZE
+        } else if header_size >= HEADER_EXTENSION1_SIZE {
+            HEADER_EXTENSION1_SIZE
+        } else {
+            HEADER_FIXED_SIZE
+        };
+
         let mut extension_1 = HeaderExtension1::default();
         let mut extension_2 = HeaderExtension2::default();
         if header_size >= HEADER_EXTENSION1_SIZE {

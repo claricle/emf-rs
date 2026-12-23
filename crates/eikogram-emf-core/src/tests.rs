@@ -128,6 +128,22 @@ fn reads_a_header_extension_2_with_a_description() {
 }
 
 #[test]
+fn writes_back_a_header_whose_variable_fields_start_between_the_fixed_lengths() {
+    // Widen the 88-byte header record by four bytes and point the description
+    // offset at byte 90, which is none of 88, 100 or 108. The bytes between
+    // the fixed part and that offset used to be dropped on write.
+    let minimal = fixture("synth/minimal.emf");
+    let mut bytes = minimal[..88].to_vec();
+    bytes.extend_from_slice(&[0xAA, 0xBB, 0xCC, 0xDD]);
+    bytes.extend_from_slice(&minimal[88..]);
+    bytes[4..8].copy_from_slice(&92u32.to_le_bytes());
+    bytes[64..68].copy_from_slice(&90u32.to_le_bytes());
+
+    let document = crate::parse_exact(&bytes).expect("the header is well formed");
+    assert_eq!(document.to_bytes(), bytes);
+}
+
+#[test]
 fn decodes_typed_records() {
     let metafile = parse_fixture("synth/minimal.emf");
     let records = metafile.as_emf().expect("fixture is an EMF").records();
